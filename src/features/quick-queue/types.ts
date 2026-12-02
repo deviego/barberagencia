@@ -169,7 +169,8 @@ export const QUICK_QUEUE_JOIN_MESSAGES = {
  *   leaveQuickQueue(slug)            → LeaveQuickQueueResult (server action, em ./actions.ts)
  * O endereço é o mesmo para todos e não leva identificador de senha: quem dá acesso é a
  * credencial do aparelho (cookie HttpOnly) que criou a senha. A resposta traz só a senha deste
- * aparelho, a senha em atendimento e a contagem na frente: nada de nome, telefone ou serviço.
+ * aparelho, a senha em atendimento, a contagem na frente e o primeiro nome do barbeiro da senha
+ * (#208): nada de nome do cliente, telefone ou serviço.
  */
 
 /**
@@ -192,6 +193,8 @@ export type QuickQueueMyTicket = {
   nowServing: number | null;
   /** Quantas senhas em espera estão na frente (0 em NEXT, CALLED e nos finais). */
   ahead: number;
+  /** #208: primeiro nome do barbeiro atribuído à senha; null = qualquer barbeiro. */
+  barber: string | null;
 };
 
 /**

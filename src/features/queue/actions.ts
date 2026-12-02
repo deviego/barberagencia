@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
-import { isMaster } from "@/lib/rbac";
+import { isMaster, isUnitAdmin } from "@/lib/rbac";
 
 /** Cliente entra na fila (ou atualiza serviço/barbeiro da senha de hoje). */
 export async function joinQueue(tenantId: string, serviceId?: string | null, barberId?: string | null) {
@@ -55,7 +55,7 @@ const START_ERRORS: [RegExp, string][] = [
   [/QUEUE_ENTRY_NOT_FOUND/, "Senha não encontrada."],
   [/QUEUE_ENTRY_NOT_WAITING/, "Esta senha não está mais aguardando."],
   [/QUEUE_SERVICE_NOT_IN_TENANT/, "Serviço inválido."],
-  [/QUEUE_BARBER_NOT_IN_TENANT/, "Barbeiro inválido."],
+  [/QUEUE_BARBER_NOT_IN_TENANT/, "Barbeiro não encontrado."],
   [/QUEUE_PLAN_NONE/, "O cliente não tem plano ativo."],
   [/QUEUE_PLAN_FIXED/, "Plano fixo não usa a fila. Cobre avulso ou use \"Remover um corte\"."],
   [/Sem saldo de cortes/, "O plano não tem corte disponível."],
@@ -86,6 +86,62 @@ export async function startQueue(
   revalidatePath("/admin/fila");
   revalidatePath("/admin/pedidos");
   return { ok: true as const, appointmentId: data as string };
+}
+
+/**
+ * Admin: escolhe ou troca o barbeiro de uma senha AGUARDANDO, sem iniciar o atendimento (#208).
+ * barberId null = "Qualquer barbeiro". A senha vem sob RLS (qe_admin: só a fila da barbearia de
+ * quem está logado) e o barbeiro é conferido no servidor: ativo e da mesma barbearia da senha.
+ * Barbeiro de outra barbearia, desativado ou inexistente → "Barbeiro não encontrado."; ativo mas
+ * fora da fila (accepts_queue = false) → "Este barbeiro não atende a fila.". Nos dois, nada muda.
+ */
+export async function setQueueEntryBarber(entryId: string, barberId: string | null) {
+  const user = await getSessionUser();
+  if (!user?.role || !user.tenantId || !isUnitAdmin(user.role)) {
+    return { ok: false as const, error: "Sem permissão para mudar esta senha." };
+  }
+  if (typeof entryId !== "string" || !entryId) return { ok: false as const, error: "Senha não encontrada." };
+  if (barberId !== null && (typeof barberId !== "string" || !barberId)) {
+    return { ok: false as const, error: "Barbeiro não encontrado." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: entry, error: entryErr } = await supabase
+    .from("queue_entries")
+    .select("id, tenant_id, status")
+    .eq("id", entryId)
+    .eq("tenant_id", user.tenantId)
+    .maybeSingle();
+  if (entryErr) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
+  if (!entry) return { ok: false as const, error: "Senha não encontrada." };
+  if (entry.status !== "WAITING") return { ok: false as const, error: "Esta senha não está mais aguardando." };
+
+  if (barberId) {
+    const { data: barber, error: barberErr } = await supabase
+      .from("barbers")
+      .select("id, accepts_queue")
+      .eq("id", barberId)
+      .eq("tenant_id", entry.tenant_id as string)
+      .eq("active", true)
+      .maybeSingle();
+    if (barberErr) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
+    if (!barber) return { ok: false as const, error: "Barbeiro não encontrado." };
+    // Mesma regra do totem e da fila rápida: só quem atende a fila (decisão do Alicerce, #212).
+    if (barber.accepts_queue !== true) return { ok: false as const, error: "Este barbeiro não atende a fila." };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("queue_entries")
+    .update({ barber_id: barberId })
+    .eq("id", entryId)
+    .eq("tenant_id", entry.tenant_id as string)
+    .eq("status", "WAITING")
+    .select("id");
+  if (error) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
+  if (!updated?.length) return { ok: false as const, error: "Esta senha não está mais aguardando." };
+
+  revalidatePath("/admin/fila");
+  return { ok: true as const };
 }
 
 /** Admin: conclui o atendimento da fila. */
