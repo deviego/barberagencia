@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
 import { safeEqual } from "@/lib/crypto/safe-equal";
+import { barberFirstName } from "./barber-name";
 
 export type QueueBoardItem = {
   id: string;
@@ -16,6 +17,7 @@ export type QueueBoardItem = {
 };
 
 type PgClient = ReturnType<typeof createSupabaseAdminClient>;
+
 /** Mapa client_id -> nome do plano (null se sem nome) para assinaturas ATIVAS. */
 async function activePlansByClient(client: PgClient, ids: (string | null | undefined)[]): Promise<Map<string, string | null>> {
   const uniq = [...new Set(ids.filter(Boolean) as string[])];
@@ -47,7 +49,7 @@ export async function getQueueBoard(tenantId: string): Promise<{
     ticket: r.ticket_number,
     status: r.status,
     firstName: ((r.clients?.name as string) ?? "").split(" ")[0] || "Cliente",
-    barber: (r.barbers?.name as string) ?? null,
+    barber: barberFirstName(r.barbers?.name),
     calledAt: (r.called_at as string) ?? null,
     hasPlan: false,
     planName: null,
@@ -111,6 +113,8 @@ export type MyTicket = {
   status: "WAITING" | "IN_SERVICE" | "DONE" | "LEFT";
   serviceId: string | null;
   barberId: string | null;
+  /** Primeiro nome do barbeiro atribuído (#208); null = qualquer barbeiro. */
+  barberName: string | null;
 };
 
 /** Senha do cliente logado hoje (sob RLS). */
@@ -119,7 +123,7 @@ export async function getMyTicket(): Promise<MyTicket | null> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const { data } = await supabase
     .from("queue_entries")
-    .select("id, ticket_number, status, service_id, barber_id")
+    .select("id, ticket_number, status, service_id, barber_id, barbers(name)")
     .eq("day", today)
     .in("status", ["WAITING", "IN_SERVICE"])
     .order("joined_at", { ascending: false })
@@ -132,6 +136,7 @@ export async function getMyTicket(): Promise<MyTicket | null> {
     status: data.status as MyTicket["status"],
     serviceId: (data.service_id as string) ?? null,
     barberId: (data.barber_id as string) ?? null,
+    barberName: barberFirstName((data as { barbers?: { name?: unknown } | null }).barbers?.name),
   };
 }
 
@@ -142,6 +147,8 @@ export type AdminQueueItem = {
   clientName: string;
   service: string | null;
   barber: string | null;
+  /** Barbeiro atribuído ou preferido pelo cliente (#208); null = qualquer barbeiro. */
+  barberId: string | null;
   joinedAt: string;
   hasPlan: boolean;
   planName: string | null;
@@ -172,7 +179,7 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const { data } = await supabase
     .from("queue_entries")
-    .select("id, ticket_number, status, joined_at, client_id, source, phone_verified, clients(name), services(name), barbers(name)")
+    .select("id, ticket_number, status, joined_at, client_id, barber_id, source, phone_verified, clients(name), services(name), barbers(name)")
     .eq("day", today)
     .in("status", ["WAITING", "IN_SERVICE"])
     .order("ticket_number", { ascending: true });
@@ -189,12 +196,20 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
     clientName: (r.clients?.name as string) ?? "Cliente",
     service: (r.services?.name as string) ?? null,
     barber: (r.barbers?.name as string) ?? null,
+    barberId: (r.barber_id as string) ?? null,
     joinedAt: r.joined_at,
     hasPlan: plans.has(r.client_id),
     planName: plans.get(r.client_id) ?? null,
     planUsable: usable.has(r.client_id),
     phoneUnverified: r.source === "QUICK_QUEUE" && r.phone_verified === false,
   }));
+}
+
+/** Barbeiros ativos da barbearia de quem está logado, para escolher quem atende a senha (#208). Sob RLS. */
+export async function getAdminQueueBarbers(): Promise<{ id: string; name: string }[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("barbers").select("id, name").eq("active", true).order("name");
+  return (data as { id: string; name: string }[] | null) ?? [];
 }
 
 export type QueueDay = { day: string; total: number; done: number; left: number; waiting: number };
