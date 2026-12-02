@@ -3,8 +3,11 @@
 import { Label } from "@/components/ui/input";
 import {
   FIXED_EVERY_WEEKS_OPTIONS,
+  FIXED_ANCHOR_MAX_WEEKS,
   FIXED_PLAN_MESSAGES,
+  fixedAnchorTooFar,
   parseEveryWeeks,
+  saoPauloToday,
   type FixedEveryWeeks,
   type FixedSlotInput,
 } from "@/features/admin/fixed-plan-types";
@@ -35,9 +38,22 @@ export function toFixedSlotInput(v: FixedSlot): FixedSlotInput {
 const ymd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** Hoje (fuso do aparelho) em "YYYY-MM-DD", para o mínimo do campo de data. */
-export function todayYmd(now = new Date()): string {
-  return ymd(now);
+/** Último dia aceito para o primeiro horário: hoje (São Paulo) + 12 semanas, como o servidor. */
+function maxAnchorYmd(today: string): string {
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + FIXED_ANCHOR_MAX_WEEKS * 7);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Erro da data digitada (o seletor já limita; aqui cobre data digitada à mão). */
+function anchorError(anchor: string, today: string): string | null {
+  if (!anchor) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor) || Number.isNaN(Date.parse(`${anchor}T00:00:00Z`))) {
+    return FIXED_PLAN_MESSAGES.invalidDate;
+  }
+  if (anchor < today) return FIXED_PLAN_MESSAGES.anchorPast;
+  if (fixedAnchorTooFar(anchor, today)) return FIXED_PLAN_MESSAGES.anchorTooFar;
+  return null;
 }
 
 /** Próxima ocorrência do dia/hora a partir de agora (o que o servidor usa sem data), "YYYY-MM-DD". */
@@ -86,6 +102,8 @@ export function FixedSlotFields({
   value: FixedSlot;
   onChange: (v: FixedSlot) => void;
 }) {
+  const today = saoPauloToday();
+  const anchorErr = value.everyWeeks > 1 ? anchorError(value.anchorDate, today) : null;
   return (
     <div className="flex flex-col gap-4 rounded-md border border-warning bg-warning-bg/40 p-3">
       <p className="text-caption text-text-2">
@@ -129,11 +147,18 @@ export function FixedSlotFields({
           <input
             id="fixed-anchor-date"
             type="date"
-            min={todayYmd()}
+            min={today}
+            max={maxAnchorYmd(today)}
+            aria-invalid={!!anchorErr}
             value={value.anchorDate}
             onChange={(e) => onChange({ ...value, anchorDate: e.target.value })}
             className={selectCls}
           />
+          {anchorErr && (
+            <p role="alert" className="text-caption text-danger-strong">
+              {anchorErr}
+            </p>
+          )}
           {!value.anchorDate && (
             <p className="text-caption text-text-muted">Se não escolher, começa em {ddmm(nextOccurrenceYmd(value.weekday, value.time))}.</p>
           )}
