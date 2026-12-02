@@ -32,11 +32,26 @@ export const FIXED_PLAN_MESSAGES = {
   anchorWeekday: "O primeiro horário precisa cair no dia escolhido.",
   anchorPast: "O primeiro horário precisa ser hoje ou depois.",
   invalidDate: "Data inválida.",
+  anchorTooFar: "Escolha uma data nas próximas 12 semanas.",
 } as const;
 
 const WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const WEEKDAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** Primeiro horário (âncora) no máximo 12 semanas à frente; conferido só na server action. */
+export const FIXED_ANCHOR_MAX_WEEKS = 12;
+
+/** Data de hoje em São Paulo, no formato AAAA-MM-DD. */
+export function saoPauloToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** true se a âncora (AAAA-MM-DD) passa de 12 semanas depois de hoje (AAAA-MM-DD). */
+export function fixedAnchorTooFar(anchor: string, today: string): boolean {
+  const days = (Date.parse(`${anchor}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  return days > FIXED_ANCHOR_MAX_WEEKS * 7;
+}
 
 /** Frequência válida (1 a 4, inteira) ou null. */
 export function parseEveryWeeks(v: unknown): FixedEveryWeeks | null {
