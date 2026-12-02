@@ -17,6 +17,27 @@ export async function getMyClient() {
   return data;
 }
 
+/**
+ * #214: próximo horário do PLANO FIXO ("Próximo: 08/12"): só reserva do plano (consumed_from_plan),
+ * futura e não cancelada. Mesma regra da ficha do admin; agendamento avulso não conta.
+ */
+async function nextFixedAt(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  clientId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from("appointments")
+    .select("start_at")
+    .eq("client_id", clientId)
+    .eq("consumed_from_plan", true)
+    .gt("start_at", new Date().toISOString())
+    .neq("status", "CANCELLED")
+    .order("start_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return (data?.start_at as string | undefined) ?? null;
+}
+
 /** Dados da Home do cliente: perfil, assinatura+saldo e próximo agendamento. */
 export async function getClientHome() {
   const supabase = await createSupabaseServerClient();
@@ -46,7 +67,7 @@ export async function getClientHome() {
     .limit(1)
     .maybeSingle();
 
-  return { client, sub, next };
+  return { client, sub: sub ? { ...sub, next_fixed_at: await nextFixedAt(supabase, client.id) } : sub, next };
 }
 
 /** Horários de trabalho dos barbeiros do tenant (para gerar disponibilidade). */
@@ -144,9 +165,12 @@ export async function getMyPlan() {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  // #214: próximo horário fixo gerado ("Próximo: 08/12").
-  const nextFixedAt = ((upcoming ?? [])[0]?.start_at as string | undefined) ?? null;
-  return { sub: sub ? { ...sub, next_fixed_at: nextFixedAt } : sub, usage: usage ?? [], upcoming: upcoming ?? [], request };
+  return {
+    sub: sub ? { ...sub, next_fixed_at: await nextFixedAt(supabase, client.id) } : sub,
+    usage: usage ?? [],
+    upcoming: upcoming ?? [],
+    request,
+  };
 }
 
 /** Um agendamento do cliente, para a tela de reagendamento. */
