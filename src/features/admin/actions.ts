@@ -343,7 +343,7 @@ function fixedSlotArgs(slot: FixedSlotInput): { everyWeeks: FixedEveryWeeks; anc
   const everyWeeks = slot.everyWeeks === undefined ? 1 : parseEveryWeeks(slot.everyWeeks);
   if (!everyWeeks) return { error: FIXED_PLAN_MESSAGES.invalidFrequency };
   const anchor = slot.anchorDate ?? null;
-  if (anchor !== null && !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return { error: FIXED_PLAN_MESSAGES.anchorWeekday };
+  if (anchor !== null && !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return { error: FIXED_PLAN_MESSAGES.invalidDate };
   return { everyWeeks, anchorDate: anchor };
 }
 function fixedPlanError(message: string): string {

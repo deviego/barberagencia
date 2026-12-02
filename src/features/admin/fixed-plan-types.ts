@@ -31,6 +31,7 @@ export const FIXED_PLAN_MESSAGES = {
   invalidFrequency: "Escolha uma frequência válida.",
   anchorWeekday: "O primeiro horário precisa cair no dia escolhido.",
   anchorPast: "O primeiro horário precisa ser hoje ou depois.",
+  invalidDate: "Data inválida.",
 } as const;
 
 const WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];

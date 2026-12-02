@@ -210,6 +210,18 @@ await test("re-salvar o mesmo horário sem âncora não muda a cadência nem rec
   assert.deepEqual(again, ids);
 });
 
+await test("plano semanal de antes da 67 (sem âncora) re-salvo igual: ganha âncora e as reservas ficam (mesmos ids)", async () => {
+  const s = await shop("legacy");
+  const cid = await client(s);
+  await activate(s, cid, 1, null);
+  await pool.query(`update public.client_subscriptions set fixed_anchor_date = null where client_id = $1`, [cid]);
+  const ids = (await pool.query(`select id from public.appointments where client_id = $1 and status <> 'CANCELLED' order by start_at`, [cid])).rows.map((r) => r.id);
+  await activate(s, cid, 1, null);
+  assert.equal((await sub(cid)).anchor, anchor);
+  const again = (await pool.query(`select id from public.appointments where client_id = $1 and status <> 'CANCELLED' order by start_at`, [cid])).rows.map((r) => r.id);
+  assert.deepEqual(again, ids);
+});
+
 // ---- Débito, conflito e reposição na cadência ---------------------------------------------------
 await test("débito (Remover um corte) a cada 2 semanas: a data debitada não volta e a nova cai na cadência", async () => {
   const s = await shop("debit");
