@@ -283,7 +283,11 @@ begin
       or v_old.fixed_barber_id is distinct from p_barber_id
       or v_old.fixed_service_id is distinct from v_service
       or v_old.fixed_every_weeks is distinct from p_every_weeks
-      or v_old.fixed_anchor_date is distinct from v_anchor
+      or (v_old.fixed_anchor_date is distinct from v_anchor
+          -- Plano semanal de antes da 67 (sem âncora) re-salvo sem data: a âncora nova é a
+          -- próxima ocorrência, mesma cadência de antes; as reservas ficam como estão.
+          and not (v_old.fixed_anchor_date is null and p_anchor_date is null
+                   and p_every_weeks = 1 and coalesce(v_old.fixed_every_weeks, 1) = 1))
     ) then
       perform public._cancel_future_plan_reservations(t_id, p_client_id, v_old.combo_plan_id);
     end if;

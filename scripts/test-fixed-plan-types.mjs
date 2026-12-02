@@ -1,7 +1,7 @@
 // Testes sem banco dos rótulos e da validação da frequência do plano fixo (#214). Dados fictícios.
 // Roda com: node scripts/test-fixed-plan-types.mjs
 import assert from "node:assert/strict";
-const { parseEveryWeeks, fixedScheduleLabel, fixedScheduleShort, FIXED_EVERY_WEEKS_OPTIONS } = await import("../src/features/admin/fixed-plan-types.ts");
+const { parseEveryWeeks, fixedScheduleLabel, fixedScheduleShort, FIXED_EVERY_WEEKS_OPTIONS, FIXED_PLAN_MESSAGES, fixedAnchorTooFar, saoPauloToday } = await import("../src/features/admin/fixed-plan-types.ts");
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`ok - ${name}`); };
@@ -22,5 +22,15 @@ test("rótulo do cliente", () => {
 test("resumo curto da ficha", () => {
   assert.equal(fixedScheduleShort({ weekday: 2, startMin: 600, everyWeeks: 2 }), "Ter 10:00 · a cada 2 semanas");
   assert.equal(fixedScheduleShort({ weekday: 2, startMin: 600, everyWeeks: 1 }), "Ter 10:00");
+});
+test("âncora: até 12 semanas (84 dias) à frente; a partir daí recusada", () => {
+  assert.equal(fixedAnchorTooFar("2026-12-08", "2026-12-02"), false);
+  assert.equal(fixedAnchorTooFar("2027-02-24", "2026-12-02"), false); // 84 dias
+  assert.equal(fixedAnchorTooFar("2027-02-25", "2026-12-02"), true); // 85 dias
+  assert.equal(FIXED_PLAN_MESSAGES.anchorTooFar, "Escolha uma data nas próximas 12 semanas.");
+});
+test("hoje em São Paulo (UTC-3): 01:00 UTC ainda é o dia anterior", () => {
+  assert.equal(saoPauloToday(new Date("2026-12-03T01:00:00Z")), "2026-12-02");
+  assert.equal(saoPauloToday(new Date("2026-12-03T04:00:00Z")), "2026-12-03");
 });
 console.log(`\n${passed} testes ok`);
