@@ -10,7 +10,8 @@ import { Input, Label } from "@/components/ui/input";
 import { AvatarUpload } from "@/components/avatar-upload";
 import { addFixedMakeup, adjustClientCuts, adminAddChild, cancelClientSubscription, changeFixedPlanSlot, fetchClientDetail, reinviteClient, removeFixedCut, updateClientAvatar } from "@/features/admin/actions";
 import { CutMeter } from "@/components/cut-meter";
-import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
+import { fixedScheduleShort, parseEveryWeeks } from "@/features/admin/fixed-plan-types";
+import { EMPTY_FIXED_SLOT, FixedSlotFields, ddmmFromIso, toFixedSlotInput, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
 import { AssignCombo } from "@/features/admin/components/assign-combo";
 import { formatBRL, getInitials } from "@/lib/utils";
 
@@ -63,7 +64,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
   const [childErr, setChildErr] = useState<string | null>(null);
   // Alterar dia/horário do plano fixo
   const [slotOpen, setSlotOpen] = useState(false);
-  const [slot, setSlot] = useState<FixedSlot>({ weekday: 1, time: "09:00", barberId: "" });
+  const [slot, setSlot] = useState<FixedSlot>(EMPTY_FIXED_SLOT);
 
   function reload() {
     fetchClientDetail(clientId).then((d) => setData(d as Detail));
@@ -151,17 +152,29 @@ export function ClientDetail({ clientId }: { clientId: string }) {
   }
 
   function openSlot() {
-    const s = (data?.sub ?? {}) as { fixed_weekday?: number | null; fixed_start_min?: number | null; fixed_barber_id?: string | null };
+    const s = (data?.sub ?? {}) as {
+      fixed_weekday?: number | null;
+      fixed_start_min?: number | null;
+      fixed_barber_id?: string | null;
+      fixed_every_weeks?: number | null;
+    };
     const m = s.fixed_start_min;
     const time = m != null ? `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}` : "09:00";
-    setSlot({ weekday: s.fixed_weekday ?? 1, time, barberId: s.fixed_barber_id ?? "" });
+    // Primeiro horário começa vazio: o servidor mantém a cadência a partir da próxima ocorrência.
+    setSlot({
+      weekday: s.fixed_weekday ?? 1,
+      time,
+      barberId: s.fixed_barber_id ?? "",
+      everyWeeks: parseEveryWeeks(s.fixed_every_weeks) ?? 1,
+      anchorDate: "",
+    });
     setSlotOpen(true);
   }
 
   function saveSlot() {
     setErr(null);
     startTransition(async () => {
-      const res = await changeFixedPlanSlot(clientId, { weekday: slot.weekday, startMin: timeToMin(slot.time), barberId: slot.barberId });
+      const res = await changeFixedPlanSlot(clientId, toFixedSlotInput(slot));
       if (res.ok) {
         setSlotOpen(false);
         reload();
@@ -185,14 +198,16 @@ export function ClientDetail({ clientId }: { clientId: string }) {
       | { name: string; cuts: number; price_brl: number; booking_mode?: string }[]
       | { name: string; cuts: number; price_brl: number; booking_mode?: string }
   );
-  const subFixed = data.sub as { fixed_weekday?: number | null; fixed_start_min?: number | null } | null;
+  const subFixed = data.sub as {
+    fixed_weekday?: number | null;
+    fixed_start_min?: number | null;
+    fixed_every_weeks?: number | null;
+    next_fixed_at?: string | null;
+  } | null;
   const isFixed = combo?.booking_mode === "FIXED";
   const saldo = data.sub?.saldo_cortes ?? 0;
   const invited = client.status === "INVITED";
   const waPhone = (client.phone ?? "").replace(/\D/g, "");
-  const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-  const hhmm = (m: number | null | undefined) =>
-    m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
   return (
     <div className="flex flex-col gap-5">
@@ -303,9 +318,14 @@ export function ClientDetail({ clientId }: { clientId: string }) {
                 </div>
                 <div className="text-caption text-text-muted">
                   {formatBRL(combo.price_brl)}/mês
-                  {isFixed && subFixed?.fixed_weekday != null
-                    ? ` · ${WD[subFixed.fixed_weekday]} ${hhmm(subFixed.fixed_start_min)}`
+                  {isFixed && subFixed?.fixed_weekday != null && subFixed.fixed_start_min != null
+                    ? ` · ${fixedScheduleShort({
+                        weekday: subFixed.fixed_weekday,
+                        startMin: subFixed.fixed_start_min,
+                        everyWeeks: subFixed.fixed_every_weeks,
+                      })}`
                     : ""}
+                  {isFixed && subFixed?.next_fixed_at ? ` · Próximo: ${ddmmFromIso(subFixed.next_fixed_at)}` : ""}
                 </div>
                 {!isFixed && (
                   <div className="mt-2 flex items-center gap-2">

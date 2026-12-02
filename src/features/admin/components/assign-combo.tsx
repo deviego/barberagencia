@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { activateFixedPlan, assignComboToClient } from "@/features/admin/actions";
-import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
+import { EMPTY_FIXED_SLOT, FixedSlotFields, toFixedSlotInput, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
 
 interface Opt {
   id: string;
@@ -77,7 +77,7 @@ export function AssignCombo({
   const [clientQuery, setClientQuery] = useState("");
   const [clientOpen, setClientOpen] = useState(false);
   const [comboId, setComboId] = useState("");
-  const [slot, setSlot] = useState<FixedSlot>({ weekday: 1, time: "09:00", barberId: "" });
+  const [slot, setSlot] = useState<FixedSlot>(EMPTY_FIXED_SLOT);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [pending, startTransition] = useTransition();
   const inFlight = useRef(false);
@@ -129,11 +129,7 @@ export function AssignCombo({
     startTransition(async () => {
       try {
         const res = isFixed
-          ? await activateFixedPlan(targetId, comboId, {
-              weekday: slot.weekday,
-              startMin: timeToMin(slot.time),
-              barberId: slot.barberId,
-            })
+          ? await activateFixedPlan(targetId, comboId, toFixedSlotInput(slot))
           : await assignComboToClient(targetId, comboId);
         if (res.ok) {
           setOk(true);
