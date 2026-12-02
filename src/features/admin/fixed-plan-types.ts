@@ -42,11 +42,13 @@ export function parseEveryWeeks(v: unknown): FixedEveryWeeks | null {
   return v === 1 || v === 2 || v === 3 || v === 4 ? v : null;
 }
 
-/** "toda terça às 10:00" · "a cada 2 semanas, terça às 10:00" */
+/** "toda terça às 10:00" · "todo sábado às 10:00" · "a cada 2 semanas, terça às 10:00" */
 export function fixedScheduleLabel(s: { weekday: number; startMin: number; everyWeeks?: number | null }): string {
   const day = WEEKDAY_LONG[s.weekday] ?? "";
   const n = s.everyWeeks ?? 1;
-  return n > 1 ? `a cada ${n} semanas, ${day} às ${hhmm(s.startMin)}` : `toda ${day} às ${hhmm(s.startMin)}`;
+  // "todo" para sábado e domingo, "toda" para os outros dias.
+  const every = s.weekday === 0 || s.weekday === 6 ? "todo" : "toda";
+  return n > 1 ? `a cada ${n} semanas, ${day} às ${hhmm(s.startMin)}` : `${every} ${day} às ${hhmm(s.startMin)}`;
 }
 
 /** "Ter 10:00 · a cada 2 semanas" · "Ter 10:00" */
