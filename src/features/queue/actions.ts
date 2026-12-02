@@ -92,7 +92,8 @@ export async function startQueue(
  * Admin: escolhe ou troca o barbeiro de uma senha AGUARDANDO, sem iniciar o atendimento (#208).
  * barberId null = "Qualquer barbeiro". A senha vem sob RLS (qe_admin: só a fila da barbearia de
  * quem está logado) e o barbeiro é conferido no servidor: ativo e da mesma barbearia da senha.
- * Barbeiro de outra barbearia, desativado ou inexistente → "Barbeiro não encontrado.", nada muda.
+ * Barbeiro de outra barbearia, desativado ou inexistente → "Barbeiro não encontrado."; ativo mas
+ * fora da fila (accepts_queue = false) → "Este barbeiro não atende a fila.". Nos dois, nada muda.
  */
 export async function setQueueEntryBarber(entryId: string, barberId: string | null) {
   const user = await getSessionUser();
@@ -118,13 +119,15 @@ export async function setQueueEntryBarber(entryId: string, barberId: string | nu
   if (barberId) {
     const { data: barber, error: barberErr } = await supabase
       .from("barbers")
-      .select("id")
+      .select("id, accepts_queue")
       .eq("id", barberId)
       .eq("tenant_id", entry.tenant_id as string)
       .eq("active", true)
       .maybeSingle();
     if (barberErr) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
     if (!barber) return { ok: false as const, error: "Barbeiro não encontrado." };
+    // Mesma regra do totem e da fila rápida: só quem atende a fila (decisão do Alicerce, #212).
+    if (barber.accepts_queue !== true) return { ok: false as const, error: "Este barbeiro não atende a fila." };
   }
 
   const { data: updated, error } = await supabase

@@ -205,10 +205,15 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
   }));
 }
 
-/** Barbeiros ativos da barbearia de quem está logado, para escolher quem atende a senha (#208). Sob RLS. */
+/** Barbeiros ativos que atendem a fila (accepts_queue), para escolher quem atende a senha (#208). Sob RLS. */
 export async function getAdminQueueBarbers(): Promise<{ id: string; name: string }[]> {
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.from("barbers").select("id, name").eq("active", true).order("name");
+  const { data } = await supabase
+    .from("barbers")
+    .select("id, name")
+    .eq("active", true)
+    .eq("accepts_queue", true)
+    .order("name");
   return (data as { id: string; name: string }[] | null) ?? [];
 }
 
