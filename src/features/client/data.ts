@@ -29,7 +29,7 @@ export async function getClientHome() {
   const { data: sub } = await supabase
     .from("client_subscriptions")
     .select(
-      "combo_plan_id, saldo_cortes, billing_day, status, fixed_weekday, fixed_start_min, fixed_barber_id, fixed_service_id, combo_plans(name, cuts, scope, price_brl, booking_mode)"
+      "combo_plan_id, saldo_cortes, billing_day, status, fixed_weekday, fixed_start_min, fixed_barber_id, fixed_service_id, fixed_every_weeks, fixed_anchor_date, combo_plans(name, cuts, scope, price_brl, booking_mode)"
     )
     .eq("client_id", client.id)
     .eq("status", "ACTIVE")
@@ -113,7 +113,7 @@ export async function getMyPlan() {
   const { data: sub } = await supabase
     .from("client_subscriptions")
     .select(
-      "saldo_cortes, billing_day, status, fixed_weekday, fixed_start_min, fixed_barber_id, fixed_service_id, combo_plans(name, cuts, scope, price_brl, booking_mode)"
+      "saldo_cortes, billing_day, status, fixed_weekday, fixed_start_min, fixed_barber_id, fixed_service_id, fixed_every_weeks, fixed_anchor_date, combo_plans(name, cuts, scope, price_brl, booking_mode)"
     )
     .eq("client_id", client.id)
     .eq("status", "ACTIVE")
@@ -144,7 +144,9 @@ export async function getMyPlan() {
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return { sub, usage: usage ?? [], upcoming: upcoming ?? [], request };
+  // #214: próximo horário fixo gerado ("Próximo: 08/12").
+  const nextFixedAt = ((upcoming ?? [])[0]?.start_at as string | undefined) ?? null;
+  return { sub: sub ? { ...sub, next_fixed_at: nextFixedAt } : sub, usage: usage ?? [], upcoming: upcoming ?? [], request };
 }
 
 /** Um agendamento do cliente, para a tela de reagendamento. */
