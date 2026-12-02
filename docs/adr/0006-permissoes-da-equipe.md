@@ -1,7 +1,8 @@
 # 0006 — Permissões da equipe: papel STAFF e perfil Barbeiro (Fatia 1)
 
 - Status: Proposto. Revisão de segurança obrigatória (Navalha) antes de qualquer migration.
-- Epic: #220 (Fatia 1). Decisão de produto: Diego/CTO, 2026-12-02
+- Epic: #220. Fatia 1: #221 (convite), #222 (painel do barbeiro), #223 (desativar/reativar). Fatias 2/3: #224–#226.
+- Decisão de produto: Diego/CTO, 2026-12-02
 - Autor: Alicerce (Tech Lead)
 - Entrega: código só na release seguinte à de 09/12.
 
@@ -45,7 +46,7 @@ O que o código atual impõe:
    | Fila | `editar`: vê a fila da barbearia, chama e atende atribuindo a si mesmo (#208) |
    | Clientes | `proprio`: só nome e telefone de quem tem agendamento ou senha com ele, por consulta restrita (não lê a linha inteira de `clients`) |
    | Caderno (#210) | `proprio`: lê e cria nota nos clientes da própria agenda; edita/exclui só as notas dele |
-   | Produção ("Minhas comissões") | `proprio`: atendimentos concluídos dele e valores. Percentual de comissão: ver Perguntas abertas |
+   | Minha produção | `proprio`: atendimentos e valores dos próprios agendamentos/comandas (sem percentual de comissão, ver item 10) |
    | Financeiro geral, comanda/pagamento, produtos, configurações, exportação, convites | `nenhum` |
 
 5. **Banco (RLS).** Helpers `security definer`, presos à barbearia da sessão:
@@ -79,6 +80,9 @@ O que o código atual impõe:
    cliente não mudam de comportamento. Navalha revisa este ADR antes de a migration ser escrita e revisa
    a migration de novo antes da staging.
 
+10. **Comissão (decidido com a PO, #222).** Hoje não existe comissão de barbeiro, só a de parceiros
+   (`schema-24`). Na Fatia 1 o barbeiro vê só **minha produção**. Comissão com regra (% por serviço/barbeiro)
+   vira story nova da Fatia 2; a regra de dinheiro é decisão do Diego.
 ## Consequências
 - O dono dá acesso sem entregar a senha. O STAFF só enxerga o que a matriz libera, garantido no banco.
 - Toda policy nova do STAFF é explícita. O custo é escrever policy por tabela, em troca de nada vazar
@@ -87,18 +91,15 @@ O que o código atual impõe:
   duas contas. Fica registrado para a Fatia 3.
 - `staff_can` e a tabela de perfis da Fatia 2 trocam a fonte da matriz sem reescrever as policies.
 
-## Tarefas (Fatia 1, depois do OK do Navalha)
-1. Engrenagem: migration + helpers + policies + teste SQL sem dado real (STAFF A x barbearia B, STAFF
-   desativado, STAFF sem vínculo, cliente final).
-2. Engrenagem: convite de equipe (criar, cancelar, aceitar) e desativar/reativar com revogação de sessão.
-3. Vitrine: tela Equipe no admin (convidar, status, desativar) e `/admin` filtrado para o STAFF (agenda
-   própria, fila, minha produção).
-4. Navalha: revisão do ADR, da migration e das actions de convite/revogação. Espelho: QA na staging.
+## Stories da Fatia 1 (tasks depois do OK do Navalha)
+- **#221 Convite do barbeiro:** migration (papel STAFF, vínculo, helpers) + convite (criar, cancelar,
+  aceitar). Engrenagem + Vitrine (tela Equipe).
+- **#222 Painel do barbeiro:** policies e `/admin` filtrado (agenda própria, fila, minha produção), com os
+  critérios negativos testados contra a RLS (STAFF A x barbearia B, sem vínculo, cliente final).
+- **#223 Desativar/reativar:** `active` + revogação de sessão + `audit_log`.
+- Navalha revisa o ADR, a migration e as actions de convite/revogação. Espelho faz o QA na staging.
 
 ## Perguntas abertas (PO/CTO)
-1. **Comissão:** não existe comissão de barbeiro hoje. Na Fatia 1, "Minhas comissões" pode mostrar só a
-   produção (atendimentos e valores), ou é preciso definir um percentual por barbeiro? Definir o
-   percentual é regra de dinheiro: decisão do Diego, que se liga ao rateio do plano.
-2. **Comanda:** o barbeiro fecha a comanda e recebe o pagamento, ou isso fica com o dono na Fatia 1?
+1. **Comanda:** o barbeiro fecha a comanda e recebe o pagamento, ou isso fica com o dono na Fatia 1?
    Proposta: fica com o dono.
-3. **Plano do SaaS:** login de equipe vale em todos os planos ou só a partir do Essencial?
+2. **Plano do SaaS:** login de equipe vale em todos os planos ou só a partir do Essencial?
