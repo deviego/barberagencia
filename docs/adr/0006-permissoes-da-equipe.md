@@ -1,6 +1,6 @@
 # 0006 — Permissões da equipe: papel STAFF e perfil Barbeiro (Fatia 1)
 
-- Status: Proposto, revisão 2 (ajustes da revisão de segurança do Navalha em #228). Migration só depois do OK.
+- Status: Aceito (segurança: Navalha, revisão 2 em #228, 02/12). Migration liberada; inclui o #154.
 - Epic: #220. Fatia 1: #221 (convite), #222 (painel do barbeiro), #223 (desativar/reativar). Fatias 2/3: #224–#226.
 - Decisão de produto: Diego/CTO, 2026-12-02
 - Autor: Alicerce (Tech Lead)
