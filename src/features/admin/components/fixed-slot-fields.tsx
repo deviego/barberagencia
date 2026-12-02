@@ -135,7 +135,7 @@ export function FixedSlotFields({
             className={selectCls}
           />
           {!value.anchorDate && (
-            <p className="text-caption text-text-muted">Sem data: {ddmm(nextOccurrenceYmd(value.weekday, value.time))}</p>
+            <p className="text-caption text-text-muted">Se não escolher, começa em {ddmm(nextOccurrenceYmd(value.weekday, value.time))}.</p>
           )}
         </div>
       )}
