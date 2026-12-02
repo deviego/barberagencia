@@ -22,6 +22,10 @@ test("ações: sessão do painel (sem service role) e sem texto da nota em log",
   const src = readFileSync(new URL("../src/features/client-notes/actions.ts", import.meta.url), "utf8");
   assert.doesNotMatch(src, /createSupabaseAdminClient|service_role/);
   for (const m of src.matchAll(/console\.(error|warn|log|info)\(([^;]*)\);/g)) assert.doesNotMatch(m[2], /body|input|parsed|note\b/i, m[0]);
-  assert.doesNotMatch(src, /author_id:|author_name:/, "autor nunca enviado pelo pedido");
+  // O autor nunca vai no que é gravado: insert e update só levam barbearia, cliente e campos da nota.
+  const writes = [...src.matchAll(/\.(insert|update)\(([^)]*)\)/g)].map((m) => m[2]);
+  assert.ok(writes.length >= 2, "insert e update encontrados");
+  for (const w of writes) assert.doesNotMatch(w, /author/, w);
+  assert.match(src, /type Row = \{/, "o tipo Row lê author_id/author_name do banco (só leitura)");
 });
 console.log(`\n${passed} testes ok`);
