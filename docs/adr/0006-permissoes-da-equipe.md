@@ -1,6 +1,6 @@
 # 0006 — Permissões da equipe: papel STAFF e perfil Barbeiro (Fatia 1)
 
-- Status: Proposto. Revisão de segurança obrigatória (Navalha) antes de qualquer migration.
+- Status: Proposto, revisão 2 (ajustes da revisão de segurança do Navalha em #228). Migration só depois do OK.
 - Epic: #220. Fatia 1: #221 (convite), #222 (painel do barbeiro), #223 (desativar/reativar). Fatias 2/3: #224–#226.
 - Decisão de produto: Diego/CTO, 2026-12-02
 - Autor: Alicerce (Tech Lead)
@@ -21,9 +21,14 @@ O que o código atual impõe:
 4. A área do dono (`/admin`) usa o cookie de sessão próprio da equipe, separado do cliente.
 
 ## Decisão
-1. **Papel `STAFF`** em `memberships.role` (check ampliado). Fica fora de `is_admin()`: toda policy
-   existente continua fechada para o STAFF. Nada é aberto por omissão. Cada acesso do STAFF é uma
-   policy nova e explícita.
+1. **Papel `STAFF`** em `memberships.role` (check ampliado). Fica fora de `is_admin()` e abaixo de
+   `UNIT_ADMIN` em toda hierarquia (SQL e `RANK` em `src/lib/rbac.ts`): `isUnitAdmin` e
+   `hasRole(..., UNIT_ADMIN)` são falsos para STAFF.
+   - **Levantamento de policies antes da migration.** Toda policy que hoje filtra só por barbearia, sem
+     papel, também valeria para o STAFF. A migration revisa cada uma e decide, por tabela: exigir papel
+     que não seja STAFF, ou dar ao STAFF uma view/função com colunas limitadas. A lista e a decisão por
+     tabela ficam na nota reservada da revisão; o teste de RLS cobre todas.
+   - Policies e RPCs de admin continuam fechadas ao STAFF; nada de afrouxar `is_admin()`.
 2. **Uma membership por conta de equipe.** A conta convidada como STAFF é nova e dedicada: não pode ter
    outra membership (nem CLIENT, nem de outra barbearia). Isso é garantido no banco (trigger ou
    constraint) e no aceite do convite. Assim a barbearia da sessão do STAFF é sempre uma só. Mais de uma
@@ -49,32 +54,48 @@ O que o código atual impõe:
    | Minha produção | `proprio`: atendimentos e valores dos próprios agendamentos/comandas (sem percentual de comissão, ver item 10) |
    | Financeiro geral, comanda/pagamento, produtos, configurações, exportação, convites | `nenhum` |
 
-5. **Banco (RLS).** Helpers `security definer`, presos à barbearia da sessão:
+5. **Banco (RLS).** `auth_tenant_id()`, `auth_role()` e `is_admin()` (e `getSessionUser` no TS) passam
+   a considerar só membership ativa. Helpers novos `security definer`, presos à barbearia da sessão:
    - `is_staff()`: membership STAFF ativa em `auth_tenant_id()`;
-   - `my_barber_id()`: o `barber_id` dessa membership;
+   - `my_barber_id()`: o `barber_id` dessa membership, com o barbeiro ativo (join em `barbers.active`);
    - `staff_can(area, nivel)`.
 
-   Policies novas só onde a matriz libera:
-   - `appointments`: select/update com `tenant_id = auth_tenant_id() and barber_id = my_barber_id()`;
-   - `queue_entries`: por tenant;
-   - `client_notes`: por cliente da própria agenda.
+   **Leitura** só onde a matriz libera, por policy de select ou view com colunas limitadas:
+   - `appointments`: os do próprio barbeiro;
+   - fila: view só com senha, status, serviço, barbeiro e nome (sem identificadores do aparelho/cliente);
+   - `client_notes`: dos clientes da própria agenda (ver item 12);
+   - clientes: função de leitura restrita (item 12), nunca policy em `clients`.
 
-   Clientes saem por uma função de leitura restrita (só os campos acima), não por policy em `clients`.
-   RPCs `security definer` que hoje confiam em `is_admin_of_client` continuam fechadas para o STAFF;
-   a RPC que o STAFF precisar ganha guarda própria. Service role só no aceite do convite e na revogação,
-   justificado no PR.
+   **Escrita: nenhuma policy de insert/update/delete para STAFF.** Cada ação (chegou, faltou, concluir,
+   remarcar na própria agenda, chamar e atender na fila) é uma RPC `security definer` com guarda
+   `is_staff() and staff_can(...)` que muda só as colunas daquela ação. O atendimento da fila pelo
+   barbeiro tem RPC própria, **sem "Usar plano"** (débito de plano) na Fatia 1, salvo decisão do Diego.
+   RPCs de admin existentes continuam fechadas ao STAFF. Service role só no aceite do convite e na
+   revogação, justificado no PR.
 6. **App.** O STAFF entra pelo mesmo login e área `/admin`. Um mapa rota → área no middleware nega por
-   padrão: rota de `/admin` fora do mapa dá acesso negado ao STAFF. Cada página e action confere
-   `requirePermission(area, nivel)` no servidor. O menu só esconde; quem garante é o servidor e o banco.
-7. **Convite.** Reaproveita `client_invites` com `kind` (`CLIENT` padrão | `STAFF`) e `barber_id`. Só o
-   dono convida, para um barbeiro ativo sem vínculo. O token é de uso único, vale 48h e o de equipe fica
-   guardado como hash. O aceite em `/convite/[token]` cria a conta nova (e-mail + senha) já com a
-   membership STAFF. Convite de equipe nunca se liga a uma conta que já existe. O dono pode cancelar
-   convite pendente.
-8. **Desativar acesso.** `memberships.active boolean default true`. Todos os helpers do item 5 exigem
-   `active`, então o acesso aos dados cai na hora. Na mesma ação, o servidor encerra as sessões da conta
-   (revoga os refresh tokens e bloqueia novo login) e grava em `audit_log`. Reativar é ação do dono.
-   Desativar o barbeiro em `barbers` também desativa o acesso. A conta nunca é apagada (nada de apagar
+   padrão: rota de `/admin` fora do mapa dá acesso negado ao STAFF. **As server actions também negam por
+   padrão** (são chamadas direto, sem passar pela rota): as que usam `isUnitAdmin`/`requireAdminTenant`
+   continuam negando STAFF, e as liberadas conferem `requirePermission(area, nivel)`. Um teste percorre
+   todas. O menu só esconde; quem garante é o servidor e o banco.
+7. **Convite.** Reaproveita `client_invites` com `kind` (`CLIENT` padrão | `STAFF`) e `barber_id`.
+   - Só o dono convida, para um barbeiro ativo sem vínculo, e **informa o e-mail do barbeiro**. O aceite só
+     vale com esse e-mail, confirmado antes do primeiro acesso.
+   - Token de uso único, 48 h, guardado como hash (sha256) e comparado no banco; aceite com trava de linha;
+     expirado ou cancelado é recusado no aceite. O dono pode cancelar convite pendente.
+   - As funções do fluxo de convite de cliente (abertas a visitante) **recusam `kind = STAFF`** e não
+     revelam nada dele. O convite de equipe tem fluxo próprio.
+   - A conta STAFF é criada pelo servidor, sem os metadados que fazem o cadastro criar cliente, e o trigger
+     de cadastro **não reconcilia cliente convidado** em conta de equipe. Convite de equipe nunca se liga a
+     conta que já existe.
+   - Fluxos que criariam membership de cliente para um usuário STAFF logado (ex.: agendar em `/b/<slug>`)
+     falham com mensagem clara: "Esta conta é da equipe. Use outra conta para agendar como cliente."
+   - O aceite nunca dá papel acima de STAFF.
+8. **Desativar acesso.** `memberships.active boolean default true`, válido para STAFF (dono fica como
+   hoje). Como os helpers do item 5 exigem `active`, o acesso aos dados cai na próxima chamada, mesmo com
+   token ainda válido. Na mesma ação o servidor bane a conta no Auth (Admin API, `ban_duration`), apaga
+   as sessões e grava em `audit_log`. Reativar é só do dono, com registro. Desativar o barbeiro em
+   `barbers` também derruba o acesso, pelo próprio helper. Registro de auditoria que o dono não possa
+   apagar fica na Fatia 3 (#226). A conta nunca é apagada (nada de apagar
    dado); as notas e o histórico continuam com o nome do autor.
 9. **Migração:** uma `schema-NN-equipe-staff.sql` (número na hora do PR), aditiva e idempotente. Dono e
    cliente não mudam de comportamento. Navalha revisa este ADR antes de a migration ser escrita e revisa
@@ -83,6 +104,25 @@ O que o código atual impõe:
 10. **Comissão (decidido com a PO, #222).** Hoje não existe comissão de barbeiro, só a de parceiros
    (`schema-24`). Na Fatia 1 o barbeiro vê só **minha produção**. Comissão com regra (% por serviço/barbeiro)
    vira story nova da Fatia 2; a regra de dinheiro é decisão do Diego.
+11. **Master "atuar como"** continua só para MASTER; nenhum caminho transforma o master em STAFF nem dá ao
+   STAFF o cabeçalho de atuar.
+12. **Clientes e LGPD.** O dado do cliente é da barbearia.
+   - O barbeiro vê nome e histórico dos atendimentos com ele, só de quem tem atendimento num período
+     (proposta: próximos 7 dias e últimos 30).
+   - Sem lista completa, sem busca na base e sem exportação.
+   - Cada leitura pela função restrita fica registrada (quem, quando, qual cliente).
+   - Telefone inteiro ou só o botão de WhatsApp: decisão do Diego (pergunta 3).
+   - Caderno: o barbeiro lê as notas de todos da equipe sobre os clientes da agenda dele. A tela orienta a
+     não escrever dado sensível (ex.: saúde).
+   - A política de privacidade passa a dizer que a equipe da barbearia acessa nome e telefone para o
+     atendimento.
+
+## Testes exigidos
+Dois tenants e dois barbeiros no mesmo tenant, chamando banco e server actions direto (não só a tela):
+barbeiro 1 não lê agenda nem clientes do barbeiro 2; STAFF não lê financeiro, configurações, custos nem
+dados do plano do SaaS; STAFF de A não lê nada de B; STAFF desativado é recusado na próxima chamada;
+convite de equipe recusado no fluxo de cliente; cliente final sem acesso a nada da equipe.
+
 ## Consequências
 - O dono dá acesso sem entregar a senha. O STAFF só enxerga o que a matriz libera, garantido no banco.
 - Toda policy nova do STAFF é explícita. O custo é escrever policy por tabela, em troca de nada vazar
@@ -103,3 +143,5 @@ O que o código atual impõe:
 1. **Comanda:** o barbeiro fecha a comanda e recebe o pagamento, ou isso fica com o dono na Fatia 1?
    Proposta: fica com o dono.
 2. **Plano do SaaS:** login de equipe vale em todos os planos ou só a partir do Essencial?
+3. **Telefone do cliente para o barbeiro:** número inteiro ou só o botão de WhatsApp? (Diego)
+4. **Período de clientes visíveis:** 7 dias à frente e 30 para trás está bom?
