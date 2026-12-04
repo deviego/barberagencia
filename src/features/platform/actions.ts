@@ -1,7 +1,7 @@
 "use server";
 
-import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
+import { generateTempPassword } from "@/server/auth/temp-password";
 import { cookies } from "next/headers";
 import { getRequestOrigin } from "@/lib/http";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -49,9 +49,6 @@ export async function sendBarbershopReport(tenantId: string, from?: string, to?:
   }
 }
 
-function tempPassword() {
-  return "Bb" + randomUUID().replace(/-/g, "").slice(0, 10) + "#7";
-}
 
 /**
  * Define (ou limpa) a barbearia que o MASTER está "atuando como" no painel admin.
@@ -178,7 +175,7 @@ export async function createTenant(input: {
   );
 
   // 2) usuário admin (o trigger cria client+membership no tenant novo via tenant_subdomain)
-  const password = tempPassword();
+  const password = generateTempPassword();
   const { data: created, error: uErr } = await admin.auth.admin.createUser({
     email: adminEmail,
     password,
