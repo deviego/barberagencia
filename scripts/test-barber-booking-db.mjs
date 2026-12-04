@@ -147,12 +147,30 @@ await test("outra barbearia e cliente de outra barbearia: nada muda (regras ante
 });
 
 await test("funções novas: security definer, sem execute para anon", async () => {
-  for (const sig of ["public.barber_accepts_booking(uuid, uuid)", "public._appointment_barber(uuid)"]) {
+  for (const sig of ["public.barber_accepts(uuid, uuid, text)", "public._appointment_barber(uuid)"]) {
     const { anon, sec } = await one(
       `select has_function_privilege('anon', $1, 'execute') anon, (select prosecdef from pg_proc where oid = $1::regprocedure) sec`,
       [sig]
     );
     assert.deepEqual({ anon, sec }, { anon: false, sec: true }, sig);
+  }
+});
+
+await test("barber_accepts: booking e queue por coluna; tipo desconhecido recusa; inativo e outra barbearia recusam", async () => {
+  const q = (b, t, k) => one(`select public.barber_accepts($1, $2, $3) ok`, [b, t, k]).then((r) => r.ok);
+  await pool.query(`update public.barbers set accepts_queue = false where id = $1`, [A.on]);
+  try {
+    assert.equal(await q(A.on, A.t, "booking"), true);
+    assert.equal(await q(A.on, A.t, "queue"), false);
+    assert.equal(await q(A.off, A.t, "booking"), false);
+    assert.equal(await q(A.off, A.t, "queue"), true);
+    assert.equal(await q(A.on, A.t, "plan"), false);
+    assert.equal(await q(A.inactive, A.t, "queue"), false);
+    assert.equal(await q(A.on, B.t, "booking"), false);
+    assert.equal(await q(null, A.t, "booking"), true);
+    assert.equal(await q(null, A.t, "outro"), false);
+  } finally {
+    await pool.query(`update public.barbers set accepts_queue = true where id = $1`, [A.on]);
   }
 });
 

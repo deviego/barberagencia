@@ -5,8 +5,13 @@
  * - accepts_booking (schema-69, padrão true): o cliente só marca horário com barbeiro que atende
  *   agendamento. A recusa está no banco; a agenda do dono continua livre para qualquer barbeiro ativo.
  * - accepts_queue (schema-16, já existe): a fila (totem, fila rápida, escolha do Chamar) já filtra.
+ * - Regra única no banco: barber_accepts(barber, tenant, kind), com kind 'booking' | 'queue'
+ *   (BarberAcceptsKind). "Atende plano" entra depois como mais um kind.
  * - Desligar não cancela nada: os horários já marcados continuam. Por isso a tela avisa a contagem.
  */
+
+/** Tipos aceitos por public.barber_accepts (schema-69). */
+export type BarberAcceptsKind = "booking" | "queue";
 
 export type BarberAvailabilityInput = {
   barberId: string;
