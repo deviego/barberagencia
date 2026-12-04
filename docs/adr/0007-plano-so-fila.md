@@ -58,10 +58,12 @@ Banco: `tenants.saas_plan` não tem mais check de valores desde a `schema-25` (v
 7. **Link do cliente (#237).** O servidor confere o plano em `/b/<slug>` e na área do cliente.
    - No Só Fila, agendar, planos, produtos e pedidos não aparecem. URL ou action direta leva para a
      fila, sem oferta de plano da plataforma.
-   - **Regra de descida para o Só Fila** (proposta para a PO aceitar antes de Ready):
+   - **Regra de descida para o Só Fila** (aceita pela PO em 04/12, com os dois acréscimos abaixo):
      - Nada é apagado.
      - Horários futuros e assinaturas ativas continuam valendo até acontecerem ou vencerem.
-     - O cliente vê os horários já marcados só para consulta, sem marcar novos.
+     - O cliente vê os horários já marcados e pode **cancelar**, sem marcar novos nem remarcar.
+     - O dono vê e cancela os horários futuros restantes numa lista simples (área própria, fora da
+       Agenda, que continua bloqueada). Sem isso ninguém na barbearia enxerga esses horários.
      - O Master vê o número de horários futuros e de assinaturas antes de confirmar a troca.
 8. **Preço e oferta em configuração, sem valor no código.** Um módulo só, `src/lib/offers/so-fila.ts`.
    - `SO_FILA_PRICE_BRL`: sem valor quer dizer "Valor a confirmar" no painel e no Master; nunca 0.
@@ -95,7 +97,7 @@ Todas fora da release de 09/12. Não começam antes da confirmação do Diego.
 | T4 | Menu com cadeado, modal de upgrade, login na Fila, Configurações parciais | Vitrine | #235 |
 | T5 | Categoria das mensagens e envio só `fila`/`acesso` no Só Fila | Engrenagem | #236 |
 | T6 | Ficha do cliente com ações pagas bloqueadas e estados vazios | Vitrine | #236 (depende da decisão 2) |
-| T7 | Link do cliente só com a fila e regra de descida | Engrenagem + Vitrine | #237 |
+| T7 | Link do cliente só com a fila, regra de descida, cancelar pelo cliente e lista de horários restantes do dono | Engrenagem + Vitrine | #237 |
 | T8 | Seção Só Fila na landing, atrás da oferta | Vitrine | #238 |
 | T9 | QA na staging (planos atuais sem regressão, inclusive em teste) | Espelho | todas |
 
