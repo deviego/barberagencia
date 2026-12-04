@@ -17,16 +17,19 @@ import { MasterBillingPanel } from "@/features/billing/components/master-billing
 import { getQueueConfig } from "@/features/queue/data";
 import { QueueEnableToggle } from "@/features/queue/components/queue-enable-toggle";
 import { BarbershopReport } from "@/features/platform/components/barbershop-report";
+import { getTenantAdminAccess } from "@/features/platform/admin-access-actions";
+import { AdminAccessPanel } from "@/features/platform/components/admin-access-panel";
 import { formatBRL } from "@/lib/utils";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [t, contract, upgradeReqs, queueConfig, billing] = await Promise.all([
+  const [t, contract, upgradeReqs, queueConfig, billing, adminAccess] = await Promise.all([
     getTenantDetail(id),
     getTenantContractById(id),
     getUpgradeRequestsForTenant(id),
     getQueueConfig(id),
     getSaasBilling(id),
+    getTenantAdminAccess(id),
   ]);
   if (!t) notFound();
   const contractView = buildContractView(contract);
@@ -93,6 +96,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           )}
         </div>
       )}
+
+      <AdminAccessPanel key={t.id} tenantId={t.id} access={adminAccess} />
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
