@@ -166,7 +166,7 @@ export function AdminAccessPanel({ tenantId, access }: { tenantId: string; acces
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Gerar nova senha?"
-        message="A senha atual do admin deixa de funcionar e ele sai de todos os aparelhos."
+        message="A senha atual do admin deixa de funcionar. Aparelhos já conectados continuam conectados até sair."
         confirmLabel="Gerar senha"
         cancelLabel="Cancelar"
         onConfirm={generate}
