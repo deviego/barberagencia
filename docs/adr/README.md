@@ -10,3 +10,4 @@ Novo ADR: `NNNN-<titulo>.md`, numeração sequencial, nunca reescrever um ADR ac
 | 0003 | [Outbox de notificações do WhatsApp](0003-outbox-notificacoes.md) | Aceito |
 | 0004 | [Fila rápida: estado da jornada no servidor e credencial do aparelho](0004-fila-rapida-credencial-do-aparelho.md) | Aceito |
 | 0005 | [Entrar com Google (área do cliente)](0005-entrar-com-google.md) | Aceito com ajustes |
+| 0007 | [Plano Só Fila: plano que não é degrau, bloqueio por área e preço em uma variável](0007-plano-so-fila.md) | Proposto |
