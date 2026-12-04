@@ -1,8 +1,9 @@
 # 0007 — Plano Só Fila: plano que não é degrau, bloqueio por área e preço em uma variável
 
-- Status: Proposto. Fora da release de 09/12; implementação só com confirmação do Diego.
+- Status: Proposto, revisão 2 (detalhamento do Diego, 04/12). Fora da release de 09/12; implementação
+  só com confirmação do Diego.
 - Epic: #233. Stories: #234 (plano e Master), #235 (abas bloqueadas), #236 (fila e clientes),
-  #237 (link do cliente), #238 (landing).
+  #237 (link do cliente), #238 (landing), #249 (contratação própria), #250 (primeiro acesso).
 - Autor: Alicerce (Tech Lead), 2026-12-04
 
 ## Contexto
@@ -20,12 +21,19 @@ Quatro pontos do código atual impedem um plano "só fila":
    O Só Fila precisa mostrar com cadeado. O bloqueio no servidor existe só em algumas páginas
    (`fila`, `config`, `marketing-place`).
 
+5. **Barbearia só nasce pelo Master.** `createTenant` (`src/features/platform/actions.ts`) exige MASTER e
+   grava tenant, marca, configurações, contrato, usuário e membership em passos separados, com service
+   role. Não serve para cadastro público.
+
 Banco: `tenants.saas_plan` não tem mais check de valores desde a `schema-25` (validação em código).
-**Não há migration** para criar o plano.
+**Não há migration** para criar o plano. A contratação própria (item 11) precisa de uma.
 
 ## Decisão
 1. **Chave `so_fila`** em `SaasPlanKey` e em `PLANS`, com `label: "Só Fila"`, `queue: true` e os
-   demais recursos `false`. Limites: os do Personal até a decisão 4 do Epic.
+   demais recursos `false`. Limites: os do Personal até a decisão 4 do Epic. A área **Clientes** fica
+   como chave do plano: liberada ou com cadeado conforme a decisão 8 do Epic. O mecanismo é o mesmo nos
+   dois casos; muda uma linha de configuração. Nos dois casos a fila continua gravando nome e telefone
+   de quem pega senha.
 2. **Falha fechada (resolve o #67 junto).** `normalizeSaasPlan` passa a devolver o plano mais restrito
    para valor desconhecido ou erro de leitura, e registra o caso em log sem dado pessoal. Nunca Advance.
    Distribuidor continua no caminho próprio (`isDistributorPlan`).
@@ -41,12 +49,13 @@ Banco: `tenants.saas_plan` não tem mais check de valores desde a `schema-25` (v
    dashboard, solicitações, agenda, fila, pedidos, clientes, serviços, produtos, barbeiros, financeiro,
    marketing place, fornecedores, suporte, configurações.
    - Cada plano diz quais áreas tem. Os atuais têm todas, menos a fila no Personal, como hoje.
-   - **Servidor:** o layout do painel e cada server action de área bloqueada conferem
-     `requireArea(area)`. URL digitada mostra `LockedFeature` sem carregar os dados; action chamada
-     direto é recusada.
+   - **Servidor, negar por padrão:** toda server action do painel declara a sua área com
+     `requireArea(area)`, inclusive as das áreas liberadas. Um teste percorre as actions do painel e
+     falha se alguma não declarar. No Só Fila, qualquer escrita fora da fila (e de Clientes, se a decisão
+     8 liberar) é recusada no servidor. URL digitada mostra `LockedFeature` sem carregar os dados.
    - **Menu:** `PLANS[p].lockedNav: "hide" | "lock"`. Os atuais seguem em `hide` (sem mudança).
-     O Só Fila usa `lock`: item com cadeado abre o modal com `LockedFeature` + `UpgradeButton`, sem
-     trocar de tela.
+     O Só Fila usa `lock`: todos os itens fora da Fila (Clientes e Produtos incluídos) aparecem com
+     cadeado e abrem o modal com `LockedFeature` + `UpgradeButton`, sem trocar de tela.
    - O mesmo mapa rota → área serve ao ADR 0006 (permissões da equipe). Fica um só, não dois.
    - O login do Só Fila cai em `/admin/fila`.
    - Configurações no Só Fila: só WhatsApp, fila, totem, QR e dados da barbearia; o resto com cadeado.
@@ -67,16 +76,42 @@ Banco: `tenants.saas_plan` não tem mais check de valores desde a `schema-25` (v
      - O Master vê o número de horários futuros e de assinaturas antes de confirmar a troca.
 8. **Preço e oferta em configuração, sem valor no código.** Um módulo só, `src/lib/offers/so-fila.ts`.
    - `SO_FILA_PRICE_BRL`: sem valor quer dizer "Valor a confirmar" no painel e no Master; nunca 0.
-   - `SO_FILA_OFFER=on` liga a venda. A seção da landing, o item do menu, o FAQ, o JSON-LD e o
-     `llms.txt` só aparecem com a oferta ligada **e** o preço definido. Desligar não mexe em quem já
-     contratou.
+   - `SO_FILA_OFFER=on` liga a venda. A seção da landing, o item do menu, o FAQ, o JSON-LD, o
+     `llms.txt` **e a página de cadastro** (item 11) só funcionam com a oferta ligada **e** o preço
+     definido. Desligar não mexe em quem já contratou. O botão da seção leva ao cadastro (#249), não ao
+     WhatsApp.
    - `PLANS.priceBRL` passa a aceitar "sem preço". Cobrança do Master, relatório e comissão de parceiro
      (`partners/data.ts`) tratam isso sem somar 0 como receita.
    - Nenhum teste, texto, issue ou PR escreve o valor.
 9. **Fila rápida** continua desligada para barbearia real até #128, #99 e #108. A landing não promete
    "entrar sem criar conta" antes disso.
 10. **Segurança.** Plano e tenant conferidos sempre no servidor. A UI só mostra. Navalha revisa as tasks
-    de plano efetivo, áreas e link do cliente (é controle de acesso por plano pago).
+    de plano efetivo, áreas, link do cliente e contratação própria.
+11. **Contratação própria (#249).** Primeiro caminho público que cria barbearia. Regras:
+    - **Plano fixo no servidor:** a rota de cadastro só cria `so_fila`; nada do navegador escolhe plano,
+      status, parceiro ou limites.
+    - **Uma transação:** uma função SQL nova (migration própria, revisada pelo Navalha) cria tenant,
+      marca, configurações, contrato e membership de uma vez. A conta de acesso é criada antes pelo
+      servidor (Admin API). Se a função falhar, o servidor remove só essa conta recém-criada, sem
+      barbearia e sem dado, como no ADR 0005. Nunca fica barbearia pela metade.
+    - **Endereço (slug)** gerado no servidor a partir do nome, com sufixo se já existir. O dono não
+      escolhe, para não reservar nome de terceiros.
+    - **Sem revelar terceiros:** e-mail ou telefone já usados dão a mesma mensagem neutra, com orientação
+      para entrar ou recuperar a senha.
+    - **Contra abuso:** limite por IP, por e-mail e por telefone, com `rate_limit_events` (já existe),
+      e campo-isca contra robô. Captcha de terceiro só se houver abuso: seria serviço externo novo, que
+      precisa de decisão.
+    - **E-mail confirmado** antes do primeiro acesso.
+    - **Aceite dos termos e da privacidade** gravado com versão e data.
+    - **Liberação (decisão 9 do Epic).** Até a decisão, a proposta técnica é a barbearia nascer com status
+      de ativação pendente. O painel abre só a Fila para configurar. O link `/b/<slug>`, o QR e o totem só
+      atendem depois de o Master aprovar ou o PIX ser confirmado. Assim um cadastro falso não vira
+      página pública com a marca de alguém.
+12. **Primeiro acesso (#250).** A barbearia criada no Só Fila (pelo Master ou pelo cadastro) nasce com a
+    fila ligada e `queue_mode = BOTH` (celular do cliente e totem). A fila rápida sem login segue
+    desligada até #128, #99 e #108. A tela da Fila mostra os links e QRs da TV, do cliente e do totem
+    (opcional), com copiar e erro com "tentar de novo". A chave do totem é gerada ao abrir, pelo fluxo
+    atual de troca de chave. O que a fila exige de serviço e barbeiro segue a decisão 2.
 
 ## Consequências
 - Um plano novo vira configuração, não condição espalhada. O próximo plano que não é degrau entra sem
@@ -98,10 +133,15 @@ Todas fora da release de 09/12. Não começam antes da confirmação do Diego.
 | T5 | Categoria das mensagens e envio só `fila`/`acesso` no Só Fila | Engrenagem | #236 |
 | T6 | Ficha do cliente com ações pagas bloqueadas e estados vazios | Vitrine | #236 (depende da decisão 2) |
 | T7 | Link do cliente só com a fila, regra de descida, cancelar pelo cliente e lista de horários restantes do dono | Engrenagem + Vitrine | #237 |
-| T8 | Seção Só Fila na landing, atrás da oferta | Vitrine | #238 |
+| T8 | Seção Só Fila na landing, atrás da oferta, botão para o cadastro | Vitrine | #238 (junto com #249) |
+| T10 | Cadastro próprio: função SQL atômica, rota com limites, conta, aceite | Engrenagem | #249 |
+| T11 | Tela de cadastro e confirmação | Vitrine | #249 |
+| T12 | Primeiro acesso: fila ligada, modo BOTH, links e QRs na tela da Fila | Engrenagem + Vitrine | #250 |
 | T9 | QA na staging (planos atuais sem regressão, inclusive em teste) | Espelho | todas |
 
 ## Perguntas abertas
-Decisões 1 a 6 do Epic (Diego). Para a parte técnica, a única que trava é a 2 (Serviços e Barbeiros no
-Só Fila), que define as áreas do item 5 e a T6. Proposta técnica: liberar Serviços e Barbeiros só como
+Decisões do Epic (Diego). As que travam a parte técnica:
+- **2** (Serviços e Barbeiros): define o que a fila exige (#236, #250) e a T6.
+- **8** (Clientes incluso ou bloqueado): muda uma chave do plano (item 1) e a T6.
+- **9** (liberação do acesso no cadastro e contrato): trava a #249. Proposta técnica: liberar Serviços e Barbeiros só como
 cadastro de apoio da fila (lista e edição, sem preço de plano nem agenda).
