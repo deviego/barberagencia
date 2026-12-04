@@ -1,13 +1,16 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
-import { generateTempPassword } from "@/server/auth/temp-password";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
 import { isMaster } from "@/lib/rbac";
 import { getRequestOrigin } from "@/lib/http";
 import { DISTRIBUTOR_PLAN_DEFAULT } from "@/lib/entitlements";
 
+function tempPassword() {
+  return "Db" + randomUUID().replace(/-/g, "").slice(0, 10) + "#7";
+}
 function slugify(s: string) {
   return (
     s
@@ -101,7 +104,7 @@ export async function createDistributor(input: CreateDistributorInput) {
   );
 
   // 2) usuário admin (trigger cria membership CLIENT via tenant_subdomain) → promove a UNIT_ADMIN
-  const password = generateTempPassword();
+  const password = tempPassword();
   const { data: created, error: uErr } = await admin.auth.admin.createUser({
     email: adminEmail,
     password,

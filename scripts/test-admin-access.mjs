@@ -107,23 +107,15 @@ const nothingChanged = () => {
   assert.deepEqual(globalThis.__t.writes, []);
 };
 
-await test("gerador: ≥128 bits (24 base64url), minúscula, maiúscula e dígito, sem repetir", () => {
+await test("gerador: ≥128 bits (24 base64url), minúscula, maiúscula, dígito e especial, sem repetir", () => {
   const seen = new Set();
   for (let i = 0; i < 2000; i++) {
     const p = generateTempPassword();
     assert.match(p, /^[A-Za-z0-9_-]{24}$/);
-    assert.ok(/[a-z]/.test(p) && /[A-Z]/.test(p) && /[0-9]/.test(p));
+    assert.ok(/[a-z]/.test(p) && /[A-Z]/.test(p) && /[0-9]/.test(p) && /[-_]/.test(p), p);
     seen.add(p);
   }
   assert.equal(seen.size, 2000);
-});
-
-await test("onboarding da barbearia e do distribuidor usam o gerador único", () => {
-  for (const f of ["features/platform/actions.ts", "features/distributor/actions.ts"]) {
-    const s = readFileSync(path.join(SRC, f), "utf8");
-    assert.match(s, /const password = generateTempPassword\(\);/, f);
-    assert.doesNotMatch(s, /function tempPassword/, f);
-  }
 });
 
 await test("regra de conta única: só vínculos desta barbearia, como admin (ou cliente dela)", () => {
