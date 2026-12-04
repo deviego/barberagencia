@@ -160,7 +160,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
     };
     const m = s.fixed_start_min;
     const time = m != null ? `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}` : "09:00";
-    // Primeiro horário começa vazio: o servidor mantém a cadência a partir da próxima ocorrência.
+    // Primeiro horário começa vazio: com dia e hora iguais, o servidor mantém a sequência atual.
     setSlot({
       weekday: s.fixed_weekday ?? 1,
       time,
@@ -202,8 +202,14 @@ export function ClientDetail({ clientId }: { clientId: string }) {
     fixed_weekday?: number | null;
     fixed_start_min?: number | null;
     fixed_every_weeks?: number | null;
+    fixed_anchor_date?: string | null;
     next_fixed_at?: string | null;
   } | null;
+  const savedSlot = subFixed && {
+    weekday: subFixed.fixed_weekday ?? null,
+    startMin: subFixed.fixed_start_min ?? null,
+    anchorDate: subFixed.fixed_anchor_date ?? null,
+  };
   const isFixed = combo?.booking_mode === "FIXED";
   const saldo = data.sub?.saldo_cortes ?? 0;
   const invited = client.status === "INVITED";
@@ -344,7 +350,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
               <div className="mt-3 flex flex-col gap-2">
                 {slotOpen ? (
                   <>
-                    <FixedSlotFields barbers={data.barbers} value={slot} onChange={setSlot} />
+                    <FixedSlotFields barbers={data.barbers} value={slot} onChange={setSlot} saved={savedSlot} />
                     <div className="flex gap-2">
                       <Button size="sm" loading={pending} onClick={saveSlot}>
                         Salvar dia/horário
@@ -428,6 +434,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
               current={combo ? { name: combo.name, saldo, fixed: isFixed, futureFixed: data.futureFixed ?? 0 } : null}
               combos={data.combos ?? []}
               barbers={data.barbers}
+              savedSlot={savedSlot}
               triggerLabel={combo ? "Trocar plano" : "Atribuir plano"}
               triggerSize="sm"
               onDone={reload}

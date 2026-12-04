@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { activateFixedPlan, assignComboToClient } from "@/features/admin/actions";
 import { EMPTY_FIXED_SLOT, FixedSlotFields, toFixedSlotInput, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
+import type { SavedFixedSlot } from "@/features/admin/fixed-plan-types";
 
 interface Opt {
   id: string;
@@ -56,6 +57,7 @@ export function AssignCombo({
   barbers,
   client,
   current = null,
+  savedSlot,
   triggerLabel = "Atribuir plano",
   triggerSize,
   onDone,
@@ -67,6 +69,8 @@ export function AssignCombo({
   services?: Opt[];
   client?: Opt;
   current?: CurrentPlan | null;
+  /** Horário fixo já salvo do cliente (ficha): a troca no mesmo dia/hora mantém a sequência. */
+  savedSlot?: SavedFixedSlot | null;
   triggerLabel?: string;
   triggerSize?: "sm" | "md";
   onDone?: () => void;
@@ -280,7 +284,7 @@ export function AssignCombo({
 
           {!noCombos &&
             (isFixed ? (
-              <FixedSlotFields barbers={barbers} value={slot} onChange={setSlot} />
+              <FixedSlotFields barbers={barbers} value={slot} onChange={setSlot} saved={savedSlot} />
             ) : (
               <p className="text-caption text-text-muted">O saldo de cortes é definido pelo combo. Pagamento no local.</p>
             ))}

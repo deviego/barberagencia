@@ -6,10 +6,12 @@ import {
   FIXED_ANCHOR_MAX_WEEKS,
   FIXED_PLAN_MESSAGES,
   fixedAnchorTooFar,
+  fixedFirstYmd,
   parseEveryWeeks,
   saoPauloToday,
   type FixedEveryWeeks,
   type FixedSlotInput,
+  type SavedFixedSlot,
 } from "@/features/admin/fixed-plan-types";
 
 export interface FixedSlot {
@@ -35,9 +37,6 @@ export function toFixedSlotInput(v: FixedSlot): FixedSlotInput {
   };
 }
 
-const ymd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
 /** Último dia aceito para o primeiro horário: hoje (São Paulo) + 12 semanas, como o servidor. */
 function maxAnchorYmd(today: string): string {
   const d = new Date(`${today}T12:00:00Z`);
@@ -54,15 +53,6 @@ function anchorError(anchor: string, today: string): string | null {
   if (anchor < today) return FIXED_PLAN_MESSAGES.anchorPast;
   if (fixedAnchorTooFar(anchor, today)) return FIXED_PLAN_MESSAGES.anchorTooFar;
   return null;
-}
-
-/** Próxima ocorrência do dia/hora a partir de agora (o que o servidor usa sem data), "YYYY-MM-DD". */
-export function nextOccurrenceYmd(weekday: number, time: string, now = new Date()): string {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let add = (weekday - d.getDay() + 7) % 7;
-  if (add === 0 && timeToMin(time) <= now.getHours() * 60 + now.getMinutes()) add = 7;
-  d.setDate(d.getDate() + add);
-  return ymd(d);
 }
 
 /** "2026-12-08" → "08/12". */
@@ -97,8 +87,11 @@ export function FixedSlotFields({
   barbers,
   value,
   onChange,
+  saved,
 }: {
   barbers: Opt[];
+  /** Horário fixo atual do cliente: a data sugerida segue a sequência dele. */
+  saved?: SavedFixedSlot | null;
   value: FixedSlot;
   onChange: (v: FixedSlot) => void;
 }) {
@@ -160,7 +153,7 @@ export function FixedSlotFields({
             </p>
           )}
           {!value.anchorDate && (
-            <p className="text-caption text-text-muted">Se não escolher, começa em {ddmm(nextOccurrenceYmd(value.weekday, value.time))}.</p>
+            <p className="text-caption text-text-muted">Se não escolher, começa em {ddmm(fixedFirstYmd({ weekday: value.weekday, startMin: timeToMin(value.time), everyWeeks: value.everyWeeks }, saved))}.</p>
           )}
         </div>
       )}
