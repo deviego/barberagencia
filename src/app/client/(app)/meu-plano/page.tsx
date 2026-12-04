@@ -9,12 +9,7 @@ import { formatBRL } from "@/lib/utils";
 import { planBenefits } from "@/lib/plan";
 import { MeuPlanoActions } from "@/features/client/components/meu-plano-actions";
 import { getMyPlan, getCatalog } from "@/features/client/data";
-
-const WEEKDAYS_PT = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-function minToHHMM(m: number | null | undefined) {
-  if (m == null) return "";
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
+import { FixedScheduleText } from "@/features/client/components/fixed-schedule-text";
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
   if (!rel) return null;
@@ -31,6 +26,8 @@ export default async function MeuPlanoPage() {
         fixed_weekday: number | null;
         fixed_start_min: number | null;
         fixed_barber_id: string | null;
+        fixed_every_weeks?: number | null;
+        next_fixed_at?: string | null;
         combo_plans: unknown;
       }
     | null
@@ -108,14 +105,13 @@ export default async function MeuPlanoPage() {
             <div className="flex items-center gap-3 rounded-md border border-accent bg-accent-wash px-4 py-3">
               <CalendarClock size={20} className="shrink-0 text-accent" />
               <div className="text-body text-text">
-                Seu horário fixo: <strong>toda {WEEKDAYS_PT[sub.fixed_weekday ?? 0]}</strong> às{" "}
-                <strong>{minToHHMM(sub.fixed_start_min)}</strong>
-                {fixedBarberName ? (
-                  <>
-                    {" "}
-                    com <strong>{fixedBarberName}</strong>
-                  </>
-                ) : null}
+                <FixedScheduleText
+                  weekday={sub.fixed_weekday}
+                  startMin={sub.fixed_start_min}
+                  everyWeeks={sub.fixed_every_weeks}
+                  nextAt={sub.next_fixed_at}
+                  barberName={fixedBarberName}
+                />
               </div>
             </div>
             <div className="text-h4 text-accent">{formatBRL(combo.price_brl)}/mês</div>

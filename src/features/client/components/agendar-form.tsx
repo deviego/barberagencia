@@ -10,6 +10,7 @@ import { buildDaySlots, blocksToWindows, type SlotWindow } from "@/lib/schedule/
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment";
 import { requestAppointment } from "@/features/client/actions";
 import { ChildModal, type Child } from "@/features/client/components/child-modal";
+import { FixedScheduleText } from "./fixed-schedule-text";
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -22,12 +23,13 @@ interface PlanInfo {
   saldo: number;
   bookingMode?: string;
   serviceIds?: string[];
-  fixed?: { weekday: number | null; startMin: number | null; barberName: string | null } | null;
-}
-const WEEKDAYS_PT = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-function minToHHMM(m: number | null | undefined) {
-  if (m == null) return "";
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  fixed?: {
+    weekday: number | null;
+    startMin: number | null;
+    everyWeeks?: number | null;
+    nextAt?: string | null;
+    barberName: string | null;
+  } | null;
 }
 interface WorkingHour { barber_id: string; weekday: number; start_min: number; end_min: number }
 
@@ -211,14 +213,13 @@ export function AgendarForm({
 
       {isFixedPlan && plan?.fixed && (
         <div className="rounded-lg border border-accent bg-accent-wash px-4 py-3 text-caption text-accent">
-          Seu corte do plano é toda <strong>{WEEKDAYS_PT[plan.fixed.weekday ?? 0]}</strong> às{" "}
-          <strong>{minToHHMM(plan.fixed.startMin)}</strong>
-          {plan.fixed.barberName ? (
-            <>
-              {" "}
-              com <strong>{plan.fixed.barberName}</strong>
-            </>
-          ) : null}
+          <FixedScheduleText
+            weekday={plan.fixed.weekday}
+            startMin={plan.fixed.startMin}
+            everyWeeks={plan.fixed.everyWeeks}
+            nextAt={plan.fixed.nextAt}
+            barberName={plan.fixed.barberName}
+          />
           {" "}— já reservado. Veja em <strong>Meus agendamentos</strong>. Aqui você marca apenas serviços avulsos.
         </div>
       )}

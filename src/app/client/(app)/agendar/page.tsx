@@ -30,6 +30,8 @@ export default async function AgendarPage({
         fixed_weekday: number | null;
         fixed_start_min: number | null;
         fixed_barber_id: string | null;
+        fixed_every_weeks?: number | null;
+        next_fixed_at?: string | null;
         combo_plans: unknown;
       }
     | null
@@ -50,7 +52,13 @@ export default async function AgendarPage({
           serviceIds: comboServiceIds,
           fixed:
             bookingMode === "FIXED"
-              ? { weekday: sub.fixed_weekday, startMin: sub.fixed_start_min, barberName: fixedBarberName }
+              ? {
+                  weekday: sub.fixed_weekday,
+                  startMin: sub.fixed_start_min,
+                  everyWeeks: sub.fixed_every_weeks ?? 1,
+                  nextAt: sub.next_fixed_at ?? null,
+                  barberName: fixedBarberName,
+                }
               : null,
         }
       : null;

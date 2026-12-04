@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
 import { approveFixedPlanRequest, approvePlanRequest, rejectPlanRequest } from "@/features/admin/actions";
-import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
+import { EMPTY_FIXED_SLOT, FixedSlotFields, toFixedSlotInput, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
   if (!rel) return null;
@@ -35,7 +35,7 @@ export function PlanRequestCard({ req, barbers = [], services = [] }: { req: Pla
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [slotOpen, setSlotOpen] = useState(false);
-  const [slot, setSlot] = useState<FixedSlot>({ weekday: 1, time: "09:00", barberId: "" });
+  const [slot, setSlot] = useState<FixedSlot>(EMPTY_FIXED_SLOT);
   const [error, setError] = useState<string | null>(null);
 
   const client = one(req.clients as { name: string }[] | { name: string });
@@ -67,11 +67,7 @@ export function PlanRequestCard({ req, barbers = [], services = [] }: { req: Pla
       return;
     }
     startTransition(async () => {
-      const res = await approveFixedPlanRequest(req.id, {
-        weekday: slot.weekday,
-        startMin: timeToMin(slot.time),
-        barberId: slot.barberId,
-      });
+      const res = await approveFixedPlanRequest(req.id, toFixedSlotInput(slot));
       if (res.ok) {
         setSlotOpen(false);
         router.refresh();

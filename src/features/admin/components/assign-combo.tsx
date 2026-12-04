@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { activateFixedPlan, assignComboToClient } from "@/features/admin/actions";
-import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
+import { EMPTY_FIXED_SLOT, FixedSlotFields, toFixedSlotInput, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
+import type { SavedFixedSlot } from "@/features/admin/fixed-plan-types";
 
 interface Opt {
   id: string;
@@ -56,6 +57,7 @@ export function AssignCombo({
   barbers,
   client,
   current = null,
+  savedSlot,
   triggerLabel = "Atribuir plano",
   triggerSize,
   onDone,
@@ -67,6 +69,8 @@ export function AssignCombo({
   services?: Opt[];
   client?: Opt;
   current?: CurrentPlan | null;
+  /** Horário fixo já salvo do cliente (ficha): a troca no mesmo dia/hora mantém a sequência. */
+  savedSlot?: SavedFixedSlot | null;
   triggerLabel?: string;
   triggerSize?: "sm" | "md";
   onDone?: () => void;
@@ -77,7 +81,7 @@ export function AssignCombo({
   const [clientQuery, setClientQuery] = useState("");
   const [clientOpen, setClientOpen] = useState(false);
   const [comboId, setComboId] = useState("");
-  const [slot, setSlot] = useState<FixedSlot>({ weekday: 1, time: "09:00", barberId: "" });
+  const [slot, setSlot] = useState<FixedSlot>(EMPTY_FIXED_SLOT);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [pending, startTransition] = useTransition();
   const inFlight = useRef(false);
@@ -129,11 +133,7 @@ export function AssignCombo({
     startTransition(async () => {
       try {
         const res = isFixed
-          ? await activateFixedPlan(targetId, comboId, {
-              weekday: slot.weekday,
-              startMin: timeToMin(slot.time),
-              barberId: slot.barberId,
-            })
+          ? await activateFixedPlan(targetId, comboId, toFixedSlotInput(slot))
           : await assignComboToClient(targetId, comboId);
         if (res.ok) {
           setOk(true);
@@ -284,7 +284,7 @@ export function AssignCombo({
 
           {!noCombos &&
             (isFixed ? (
-              <FixedSlotFields barbers={barbers} value={slot} onChange={setSlot} />
+              <FixedSlotFields barbers={barbers} value={slot} onChange={setSlot} saved={savedSlot} />
             ) : (
               <p className="text-caption text-text-muted">O saldo de cortes é definido pelo combo. Pagamento no local.</p>
             ))}
