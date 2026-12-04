@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { BARBER_AVAILABILITY_MESSAGES } from "@/features/admin/barber-availability-types";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { notifyPlanRequested, notifyAppointmentRequested, notifyAppointmentCancelled, notifyServiceAdded } from "@/server/notifications/notify";
@@ -42,6 +43,18 @@ export async function requestAppointment(input: RequestAppointmentInput) {
   const quota = await checkLimit("appointments.monthly");
   if (!quota.allowed)
     return { ok: false as const, error: "A agenda da barbearia atingiu o limite do mês. Tente novamente mais tarde." };
+
+  // #262: só barbeiro ativo que atende agendamento (a regra de acesso do banco também recusa).
+  if (barberId) {
+    const { data: barber } = await supabase
+      .from("barbers")
+      .select("id")
+      .eq("id", barberId)
+      .eq("active", true)
+      .eq("accepts_booking", true)
+      .maybeSingle();
+    if (!barber) return { ok: false as const, error: BARBER_AVAILABILITY_MESSAGES.bookingOff };
+  }
 
   // Bloqueio/folga: recusa horário travado pela barbearia (barbeiro ou geral).
   if (barberId) {
