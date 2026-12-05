@@ -76,7 +76,7 @@ Pontos importantes do modelo:
 - Várias telas atualizam **em tempo real** (sem precisar recarregar): a fila de solicitações do admin e a tela de acompanhamento do cliente.
 - **Cada barbearia é isolada** (multi-tenant): o cliente entra pela barbearia por um **link próprio** (`/b/nome-da-barbearia`) e fica vinculado a ela; o admin logado só vê os dados da sua barbearia. O app do cliente vive em **`/client`** e o painel em **`/admin`** — dá para ficar logado como cliente numa aba e admin em outra ao mesmo tempo.
 - **Quatro perfis:** **Cliente**, **Admin da unidade** (`/admin`), **Rede/Franquia** (`/rede`) e **Admin Master** (`/master`, quem cria e administra todas as barbearias — ver seção 29).
-- **Plano e teste.** Cada barbearia assina um **plano** (Personal / Essencial / Advance) e começa com **15 dias de teste** (configurável). O plano define **limites e recursos** liberados (ver seção 27) e é formalizado por um **contrato** (ver seção 28).
+- **Plano.** Cada barbearia assina um **plano** (Personal / Essencial / Advance). Não há teste grátis: os limites e recursos do plano valem desde o primeiro acesso (ver seção 27) e a relação é formalizada por um **contrato** (ver seção 28).
 - **Rotas novas da fila:** `/b/nome/fila` (cliente pega senha pelo celular), `/b/nome/totem` (totem do balcão) e `/b/nome/painel` (painel de chamada em TV) — ver seção 26.
 
 ---
@@ -90,7 +90,7 @@ Antes dos detalhes, alguns conceitos que se repetem no documento:
 - **Pedido / Comanda.** Um agendamento é uma **comanda**: pode ter **vários itens** (serviços e produtos). Um item pode ser **coberto pelo plano** (não é cobrado) ou **avulso** (pago no local).
 - **Avulso × Coberto pelo plano.** O plano cobre **1 corte** por atendimento; serviços/produtos extras são **avulsos** e entram no total a pagar no local.
 - **Tempo real.** A fila de **Solicitações** do admin toca um som e atualiza sozinha quando chega algo novo; a **tela de confirmação** do cliente muda sozinha quando o admin decide.
-- **Teste de 15 dias.** Barbearia nova entra em período de teste; nele **tudo fica liberado**. Ao terminar, valem os **limites/recursos do plano** e é preciso **aceitar o contrato** (seções 27 e 28).
+- **Sem teste grátis.** Os limites e recursos do plano valem desde a criação da barbearia. O contrato fica pendente até o aceite (seções 27 e 28). Colunas antigas de teste no banco não liberam mais nada e não são apagadas.
 - **Fila (senha) × Solicitações.** Não confundir: **Solicitações** é a fila de aprovações (agendamentos/planos); **Fila** (seção 26) é a **senha por ordem de chegada** de quem chega na barbearia (walk-in).
 - **Totem.** Dispositivo no balcão que o cliente usa para **pegar a senha** informando o telefone (e se cadastrar na hora), com **impressão** da senha. É opcional (seção 26).
 
@@ -271,6 +271,7 @@ Os avisos são enviados **automaticamente** (WhatsApp e, em alguns casos, e-mail
 
 - **Agendamento solicitado** — "recebemos seu pedido, aguardando confirmação".
 - **Agendamento confirmado** — com serviço, valor, forma de pagamento e data/barbeiro (também quando o **admin cria** o agendamento).
+- **Lembrete antes do horário** — só se a barbearia ligar em **Configurações** (1 h, 2 h ou 24 h antes) e o plano tiver avisos automáticos de WhatsApp (Essencial e Advance). Sai pelo número da própria barbearia. Nasce desligado.
 - **Item adicionado ao pedido** — quando o cliente ou o admin adiciona um serviço/produto.
 - **Atendimento iniciado** — mensagem de boas-vindas com o serviço.
 - **Atendimento finalizado** — agradecimento, lista de serviços/adicionais e **total pago**.
@@ -441,12 +442,17 @@ Controle de entradas e saídas da barbearia.
 ## 22. Marketing
 
 ### O que é
-Campanhas para os clientes (por segmento).
+Campanhas para os clientes da própria barbearia (por segmento).
 
 ### Como usar
-- Criar e enviar campanhas.
+- Escrever nome, segmento e mensagem (dá para usar `{nome}`).
+- **Revisar envio** mostra quantas pessoas receberiam, por WhatsApp ou e-mail, e quem fica de fora.
+- **Confirmar e enviar** dispara o lote. Sem essa confirmação, nada sai.
+- Cada confirmação manda no máximo 15 mensagens, com teto de 30 por hora. Se sobrar gente, confirme de novo.
+- WhatsApp sai pelo número conectado da barbearia. Sem telefone válido, a mensagem tenta o e-mail.
+- Cliente **descadastrado** (ficha do cliente → "Não receber campanhas") não recebe campanha. Aviso de agendamento e lembrete de horário não usam esse descadastro.
 
-> 💡 **Observação:** este módulo é **condicionado ao plano da barbearia** (aparece **quando habilitado**). Se o item não estiver visível no menu, o recurso não faz parte do plano contratado.
+> 💡 **Observação:** campanhas pedem o plano **Essencial** (básico) ou **Advance** (também Avulsos e Aniversariantes). O Personal não envia. É preciso aplicar `supabase/schema-72-sem-teste-avisos.sql` no banco.
 
 ---
 
@@ -470,6 +476,7 @@ Central de ajustes da barbearia: dados, identidade visual, WhatsApp, plano, cont
 
 ### Como usar
 - **Dados da unidade** — nome, telefone, endereço e **horários**.
+- **Lembrete de horário** — liga ou desliga o WhatsApp antes do horário confirmado e escolhe 1 h, 2 h ou 24 h. Só Essencial e Advance. O gateway precisa estar no ar com `APP_REPORT_URL` e `REPORT_TOKEN` (o cron chama `/api/jobs/appointment-reminders` a cada 10 minutos).
 - **Identidade visual (branding)** — logo e cor de destaque da barbearia.
 - **WhatsApp** — **Conectar** o número da barbearia lendo um **QR Code** (aparelho vinculado). Depois de conectado, os avisos automáticos (seção 25) saem por esse número. É possível **desconectar** e reconectar.
 - **Meu plano** — uso × limites do plano, recursos incluídos/bloqueados e botão **Fazer upgrade** (ver seção 27).
@@ -483,6 +490,8 @@ Central de ajustes da barbearia: dados, identidade visual, WhatsApp, plano, cont
 Vários avisos ao cliente saem **automaticamente** a partir de ações do admin:
 
 - **Aceitar agendamento** (ou **criar** um novo pelo admin) → WhatsApp/e-mail de **confirmação**.
+- **Lembrete de horário** (se estiver ligado nas configurações) → WhatsApp antes do horário **confirmado**.
+- **Campanha confirmada** em Marketing → WhatsApp ou e-mail do segmento, respeitando descadastro e o teto de envio.
 - **Adicionar item ao pedido** → WhatsApp de **item adicionado**.
 - **Iniciar atendimento** → WhatsApp de **boas-vindas**.
 - **Finalizar atendimento** → WhatsApp de **agradecimento** (serviços + total).
@@ -535,7 +544,7 @@ Tela em **tela cheia** no dispositivo da barbearia (abre por um **link secreto**
 ## 27. Meu plano e limites
 
 ### O que é
-Cada barbearia assina um **plano da plataforma** — **Personal**, **Essencial** ou **Advance** — que define **limites numéricos** e **recursos liberados**. Durante o **teste de 15 dias**, **tudo fica liberado**; quando o teste termina, passam a valer os limites/recursos do plano.
+Cada barbearia assina um **plano da plataforma** — **Personal**, **Essencial** ou **Advance** — que define **limites numéricos** e **recursos liberados**. Não há teste grátis: os limites valem desde o primeiro acesso.
 
 ### Limites por plano
 | Recurso | Personal | Essencial | Advance |
@@ -557,8 +566,6 @@ Cada barbearia assina um **plano da plataforma** — **Personal**, **Essencial**
 - Ações que passariam do limite (ex.: cadastrar o 4º barbeiro no Personal, ou o agendamento além do teto do mês) são **bloqueadas** com um aviso e o **CTA de upgrade**.
 - Recursos fora do plano aparecem **bloqueados** (cadeado) com a indicação do **plano necessário**.
 
-> 💡 Nada disso vale durante o **teste de 15 dias** — nele a barbearia usa tudo à vontade.
-
 ---
 
 ## 28. Contrato de assinatura
@@ -567,13 +574,12 @@ Cada barbearia assina um **plano da plataforma** — **Personal**, **Essencial**
 O **contrato de prestação de serviços e assinatura** entre a barbearia (**ASSINANTE**) e a **Barber Agência**. Ele é preenchido com os dados da barbearia e **aceito digitalmente** dentro da plataforma (**assinatura eletrônica**, nos termos do Art. 10, §2º da MP 2.200-2/2001).
 
 ### Como funciona
-- Barbearia nova entra com **15 dias de teste** (o Master pode criar **sem teste**, se quiser).
-- Durante o teste, aparece um **aviso** com a contagem regressiva.
-- **Quando o teste termina**, ao acessar o painel aparece um **modal com o contrato** para o admin **ler e aceitar** ("Li e aceito os Termos de Uso e Contrato de Assinatura"). O modal **pode ser fechado**, mas reaparece nos próximos acessos até ser assinado.
+- Barbearia nova **não entra em teste**. O contrato nasce **pendente**.
+- Ao acessar o painel aparece um **modal com o contrato** para o admin **ler e aceitar** ("Li e aceito os Termos de Uso e Contrato de Assinatura"). O modal **pode ser fechado**, mas reaparece nos próximos acessos até ser assinado.
 - Em **Configurações → Contrato**, o admin pode **ler o contrato completo**, ver o **status** (pendente/assinado), **assinar** e **imprimir**.
 - Ao assinar, ficam registrados **data, IP, nome, versão do contrato e uma "impressão digital"** do texto (prova da assinatura).
 
-> 💡 A **cobrança** é feita manualmente (fora do app). O contrato apenas **formaliza** a relação e libera o uso após o teste.
+> 💡 A **cobrança** é feita manualmente (fora do app). O contrato **formaliza** a relação. Uma data antiga de teste gravada no banco **não** libera recurso nem segura inadimplência.
 
 ---
 
@@ -583,7 +589,7 @@ O **contrato de prestação de serviços e assinatura** entre a barbearia (**ASS
 Área de quem administra **todas as barbearias** da plataforma (perfil **Master**, em `/master`). É por aqui que novas barbearias são criadas e acompanhadas.
 
 ### O que permite
-- **Criar barbearia** — nome, slug (link `/b/...`), **plano**, e-mail do admin, telefone e os **dados legais do contrato** (razão social, CNPJ/CPF, responsável + CPF, endereço). Toggles na criação: **adicionar 15 dias de teste** e **habilitar a Fila**. Ao criar, o sistema mostra o **link de acesso + credenciais** do admin.
+- **Criar barbearia** — nome, slug (link `/b/...`), **plano**, e-mail do admin, telefone e os **dados legais do contrato** (razão social, CNPJ/CPF, responsável + CPF, endereço). Não há opção de 15 dias de teste. A **Fila** continua sendo ligada pelo Master. Ao criar, o sistema mostra o **link de acesso + credenciais** do admin.
 - **Ver todas as barbearias** com **faturamento** e contadores (clientes, serviços, produtos, assinantes).
 - **Contrato por barbearia** — status, dados legais editáveis e o documento completo (seção 28).
 - **Plano & upgrades** — trocar o **plano** da barbearia e **aprovar/recusar** as solicitações de upgrade (seção 27).
@@ -620,7 +626,7 @@ O **contrato de prestação de serviços e assinatura** entre a barbearia (**ASS
 - **No-show** — falta sem aviso prévio.
 - **Assinante** — cliente com plano ativo.
 - **Plano SaaS** — plano da barbearia na plataforma (Personal/Essencial/Advance) que define limites e recursos (seção 27).
-- **Teste (15 dias)** — período inicial da barbearia em que tudo fica liberado; ao fim, valem os limites do plano e é preciso assinar o contrato.
+- **Sem teste grátis** — os limites do plano valem desde a criação. As colunas `trial_enabled` / `trial_ends_at` permanecem no banco por compatibilidade e não são reescritas.
 - **Contrato** — termo de assinatura entre a barbearia e a Barber Agência, aceito digitalmente (seção 28).
 - **Entitlement** — recurso do painel liberado conforme o plano contratado pela barbearia (ex.: Marketing, Fila).
 - **Master** — perfil que administra todas as barbearias da plataforma (seção 29).

@@ -284,11 +284,6 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
   const { data: t } = await admin.from("tenants").select("id, name, saas_plan").eq("id", tenantId).maybeSingle();
   if (!t) return null;
   const { data: settings } = await admin.from("tenant_settings").select("phone").eq("tenant_id", tenantId).maybeSingle();
-  const { data: contract } = await admin
-    .from("tenant_contracts")
-    .select("trial_enabled, trial_ends_at, status")
-    .eq("tenant_id", tenantId)
-    .maybeSingle();
 
   const startDayStr = start.toISOString().slice(0, 10);
   const endDayStr = end.toISOString().slice(0, 10);
@@ -496,14 +491,11 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
     pct: prev > 0 ? ((value - prev) / prev) * 100 : null,
   });
 
-  // Plano (SaaS) da barbearia + status de teste.
+  // Plano (SaaS) da barbearia. Não há teste grátis: saasTrial fica nulo de propósito
+  // (o PDF do gateway ainda lê o campo e não deve imprimir "(teste)").
   const SAAS_LABEL: Record<string, string> = { personal: "Personal", essencial: "Essencial", advance: "Advance" };
   const saasPlan = SAAS_LABEL[normalizeSaasPlan(t.saas_plan)] ?? (t.saas_plan as string) ?? "—";
-  let saasTrial: string | null = null;
-  if (contract?.trial_enabled && contract?.trial_ends_at) {
-    const ends = new Date(contract.trial_ends_at as string);
-    if (ends.getTime() > Date.now()) saasTrial = `Em teste até ${ends.toLocaleDateString("pt-BR")}`;
-  }
+  const saasTrial: string | null = null;
 
   return {
     tenantId,

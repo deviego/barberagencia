@@ -153,7 +153,9 @@ export async function createTenant(input: {
     await admin.from("tenant_settings").upsert({ tenant_id: tenant.id, phone }, { onConflict: "tenant_id" });
   }
 
-  // contrato de assinatura (com dados legais). Sem período de teste: contrato pendente já no 1º acesso.
+  // Contrato pendente já no 1º acesso. As colunas trial_* são NOT NULL e ficam
+  // preenchidas com "sem teste" (enabled false, fim = agora). Nenhuma data futura é gravada
+  // e o código não lê essas colunas para liberar plano. Linhas antigas não são alteradas.
   const now = new Date();
   const c = input.contract ?? {};
   const clean = (s?: string) => (s && s.trim() ? s.trim() : null);

@@ -22,19 +22,11 @@ export function MasterContractPanel({
   const [open, setOpen] = useState(false);
   const signed = view.signature.status === "SIGNED";
 
-  const trialEnds = new Date(view.trialEndsAt);
-  const trialLabel = signed
-    ? "Assinado"
-    : view.trialEnabled
-      ? `Teste até ${trialEnds.toLocaleDateString("pt-BR")}`
-      : "Sem teste";
-
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-h5 font-bold text-text">Contrato</h2>
         <Badge variant={signed ? "success" : "warning"}>{signed ? "Assinado" : "Pendente"}</Badge>
-        <span className="text-caption text-text-muted">{trialLabel}</span>
         <ContractPrintButton className="ml-auto" />
       </div>
 

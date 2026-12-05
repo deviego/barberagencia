@@ -107,9 +107,11 @@ export async function getSaasBilling(tenantId: string): Promise<SaasBilling | nu
   const planUnknown = !isDist && !(rawPlan === "personal" || rawPlan === "essencial" || rawPlan === "advance");
 
   const now = Date.now();
-  const trialActive = !!trialEndsAt && new Date(trialEndsAt).getTime() > now;
+  // trial_ends_at é histórico. Não existe mais teste grátis, então uma data futura não
+  // segura a inadimplência nem aparece como "Em teste".
+  const trialActive = false;
   const paidActive = !!paidUntil && new Date(paidUntil).getTime() >= now;
-  const overdue = !!paidUntil && !paidActive && !trialActive;
+  const overdue = !!paidUntil && !paidActive;
   const tenantStatus = (t?.status as string) ?? "ACTIVE";
 
   let state: SaasBillingState = "UNKNOWN";

@@ -4,8 +4,9 @@ import { BARBERAGENCIA_EMAIL, BARBERAGENCIA_WHATSAPP } from "@/lib/contact";
 /**
  * Fatos públicos da Barber Agência usados por metadados, JSON-LD, FAQ e /llms.txt.
  * Fonte única: skills barber-agencia-base (produto.md, planos-e-precos.md, condicoes-aprovadas.md, provas.md).
- * Não inclua aqui nada que o produto não faça (lembrete prévio, SMS, pagamento online, NF-e, API, bot IA, campanhas,
- * rede/franquia, teste grátis) nem números de resultado.
+ * Não prometa aqui SMS, pagamento online, NF-e, API, bot IA, rede/franquia, teste grátis
+ * nem números de resultado. Lembrete de horário e campanha existem no painel (Essencial/Advance)
+ * e não entram neste texto público.
  *
  * TODO(Diego): quando a promoção de fim de ano acabar, atualizar PROMO_* e as respostas do FAQ que a citam
  * (e public/llms.txt).

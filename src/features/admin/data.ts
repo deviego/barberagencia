@@ -517,8 +517,12 @@ export async function getClientDetail(id: string) {
       .limit(1)
       .maybeSingle(),
   ]);
+  const optOut = await supabase.from("clients").select("marketing_opt_out").eq("id", id).maybeSingle();
+  const marketingOptOut = optOut.error ? null : optOut.data?.marketing_opt_out === true;
+
   return {
     client,
+    marketingOptOut,
     sub: sub ? { ...sub, next_fixed_at: (nextFixed?.start_at as string | undefined) ?? null } : sub,
     history: history ?? [],
     children: children ?? [],

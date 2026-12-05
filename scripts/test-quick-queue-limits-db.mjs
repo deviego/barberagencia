@@ -274,13 +274,14 @@ await test("20 pedidos simultâneos com teto 5: exatamente 5 senhas", async () =
 });
 
 // ---- Plano e modo dentro da função (nit do #143) ----------------------------------------------------
-await test("Personal depois do teste e modo só totem: CLOSED; Personal no teste: OK", async () => {
+await test("Personal não entra na fila rápida, nem com trial_ends_at no futuro; modo só totem: CLOSED", async () => {
+  await pool.query(readFileSync(new URL("../supabase/schema-72-sem-teste-avisos.sql", import.meta.url), "utf8"));
   const P = await shop("personal-off", { plan: "personal", trialEnds: "-1 day" });
   assert.equal(await join(P, await device(P), await service(P)), "CLOSED");
   const T = await shop("totem-mode", { mode: "TOTEM" });
   assert.equal(await join(T, await device(T), await service(T)), "CLOSED");
   const PT = await shop("personal-trial", { plan: "personal", trialEnds: "5 days" });
-  assert.equal(await join(PT, await device(PT), await service(PT)), "OK");
+  assert.equal(await join(PT, await device(PT), await service(PT)), "CLOSED");
 });
 
 // ---- Credencial renovada (nit do #143) ---------------------------------------------------------------
@@ -354,6 +355,10 @@ await test("migration re-executável; com senha ativa repetida ela para sem muda
   const { n } = await one(`select count(*)::int n from pg_indexes where indexname = 'uq_queue_active_client_day'`);
   assert.equal(n, 1);
 });
+
+// O teste de reexecução acima reaplica a schema-54, que ainda libera a fila no teste.
+// Volta a função para a schema-72, que é a regra atual.
+await pool.query(readFileSync(new URL("../supabase/schema-72-sem-teste-avisos.sql", import.meta.url), "utf8"));
 
 await pool.end();
 console.log(`\n${passed} testes ok`);

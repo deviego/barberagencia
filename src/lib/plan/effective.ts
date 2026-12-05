@@ -18,7 +18,7 @@ import type { SaasPlanKey } from "@/lib/tenant/types";
 
 export type EffectivePlan = {
   plan: SaasPlanKey;
-  gated: boolean; // true = limites/recursos do plano valem (o teste acabou)
+  gated: boolean; // true = limites/recursos do plano valem. Sem teste grátis, é sempre true.
   trialEndsAt: string | null;
   tenantId: string | null;
 };
@@ -39,7 +39,11 @@ async function contractPlanFields(tenantId: string | null) {
   return { data: error ? null : data };
 }
 
-/** Plano efetivo da barbearia atual: durante o teste, gated=false (tudo liberado). */
+/**
+ * Plano efetivo da barbearia atual. Não há teste grátis: os limites e recursos do plano
+ * valem sempre (`gated` é sempre true). `trial_ends_at` continua na linha do contrato
+ * (coluna antiga, NOT NULL) e é só histórico — não libera nada.
+ */
 export async function getEffectivePlan(): Promise<EffectivePlan> {
   const user = await getSessionUser();
   const supabase = await createSupabaseServerClient();
@@ -49,8 +53,7 @@ export async function getEffectivePlan(): Promise<EffectivePlan> {
   ]);
   const plan = normalizeSaasPlan((t?.saas_plan as string) ?? (c?.plan as string) ?? null);
   const trialEndsAt = (c?.trial_ends_at as string) ?? null;
-  const gated = trialEndsAt ? new Date(trialEndsAt).getTime() <= Date.now() : false;
-  return { plan, gated, trialEndsAt, tenantId: user?.tenantId ?? null };
+  return { plan, gated: true, trialEndsAt, tenantId: user?.tenantId ?? null };
 }
 
 async function count(table: string, apply?: (q: any) => any): Promise<number> {
@@ -113,7 +116,7 @@ export async function getPlanUsage(): Promise<PlanUsage> {
 
 export type Block = { allowed: true } | { allowed: false; needPlan: SaasPlanKey | null; message: string };
 
-/** Checa um recurso (feature). Durante o teste, sempre liberado. */
+/** Checa um recurso (feature) do plano. Sem período de teste. */
 export async function checkFeature(feature: FeatureKey): Promise<Block> {
   const eff = await getEffectivePlan();
   if (!eff.gated || hasEntitlement(eff.plan, feature)) return { allowed: true };
@@ -125,7 +128,7 @@ export async function checkFeature(feature: FeatureKey): Promise<Block> {
   };
 }
 
-/** Checa um limite numérico (bloqueia ao atingir o teto). Durante o teste, sempre liberado. */
+/** Checa um limite numérico (bloqueia ao atingir o teto). Sem período de teste. */
 export async function checkLimit(key: NumericLimitKey): Promise<Block> {
   const eff = await getEffectivePlan();
   if (!eff.gated || isUnlimited(eff.plan, key)) return { allowed: true };

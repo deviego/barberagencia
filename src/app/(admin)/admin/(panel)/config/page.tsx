@@ -2,6 +2,9 @@ import { Badge } from "@/components/ui/badge";
 import { BrandingForm } from "@/features/admin/components/branding-form";
 import { LogoUpload } from "@/features/admin/components/logo-upload";
 import { UnitSettingsForm } from "@/features/admin/components/unit-settings-form";
+import { ReminderSettingsForm } from "@/features/reminders/reminder-settings-form";
+import { getReminderSettings } from "@/features/reminders/settings";
+import { normalizeReminderLead } from "@/features/reminders/rules";
 import { WhatsAppConnect } from "@/features/admin/components/whatsapp-connect";
 import { getCurrentTenant } from "@/lib/tenant/resolve";
 import { getBranding, getUnitSettings } from "@/features/admin/data";
@@ -34,13 +37,14 @@ import { QUICK_QUEUE_ALERT_MIN_TOTAL } from "@/features/quick-queue/limits";
 import { loadQuickQueueTenantState } from "@/features/quick-queue/data";
 
 export default async function ConfigPage() {
-  const [tenant, branding, unit, contract, planUsage, eff] = await Promise.all([
+  const [tenant, branding, unit, contract, planUsage, eff, reminder] = await Promise.all([
     getCurrentTenant(),
     getBranding(),
     getUnitSettings(),
     getTenantContract(),
     getPlanUsage(),
     getEffectivePlan(),
+    getReminderSettings(),
   ]);
   const contractView = buildContractView(contract);
   const queueCfg = await getQueueConfig(tenant.id);
@@ -136,6 +140,12 @@ export default async function ConfigPage() {
             <section className="flex scroll-mt-20 flex-col gap-4 rounded-lg border border-border bg-surface p-5" id="unidade">
               <div className="text-overline uppercase text-text-muted">Dados da unidade</div>
               <UnitSettingsForm tenantName={tenant.name} initial={unit} />
+              <ReminderSettingsForm
+                available={reminder.available}
+                enabled={reminder.enabled}
+                leadMin={normalizeReminderLead(reminder.leadMin)}
+                allowed={hasEntitlement(eff.plan, "whatsapp.automation")}
+              />
             </section>
           ),
           marca: (
