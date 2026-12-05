@@ -72,7 +72,6 @@ export function AgendarForm({
   const [prodQty, setProdQty] = useState<Record<string, number>>({});
   const [dayIdx, setDayIdx] = useState(0);
   const [time, setTime] = useState<string | null>(null);
-  const [booked, setBooked] = useState<number[]>([]);
   const [blocked, setBlocked] = useState<SlotWindow[]>([]);
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
   const [childList, setChildList] = useState<Child[]>(initialChildren);
@@ -112,6 +111,11 @@ export function AgendarForm({
     });
   }, []);
 
+  const needMin = useMemo(
+    () => selectedServiceIds.reduce((s, id) => s + (services.find((x) => x.id === id)?.duration_min ?? 0), 0),
+    [selectedServiceIds, services]
+  );
+
   const slots = useMemo(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) return [];
@@ -121,13 +125,24 @@ export function AgendarForm({
     const windows = workingHours
       .filter((x) => x.barber_id === barberId && x.weekday === wd)
       .map((w) => ({ startMin: w.start_min, endMin: w.end_min }));
-    return buildDaySlots({ windows, stepMin, isToday, nowMin: now.getHours() * 60 + now.getMinutes(), blocked });
-  }, [days, dayIdx, barberId, workingHours, stepMin, blocked]);
+    return buildDaySlots({
+      windows,
+      stepMin,
+      needMin,
+      isToday,
+      nowMin: now.getHours() * 60 + now.getMinutes(),
+      blocked,
+    });
+  }, [days, dayIdx, barberId, workingHours, stepMin, needMin, blocked]);
+
+  useEffect(() => {
+    if (time && !slots.includes(time)) setTime(null);
+  }, [slots, time]);
 
   useEffect(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) {
-      setBooked([]);
+      setBlocked([]);
       return;
     }
     const from = new Date(day);
@@ -136,27 +151,26 @@ export function AgendarForm({
     to.setDate(to.getDate() + 1);
     const supabase = createSupabaseBrowserClient();
     let alive = true;
-    supabase
-      .rpc("booked_starts", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() })
-      .then(({ data }) => {
-        if (alive) setBooked(((data as string[]) ?? []).map((s) => new Date(s).getTime()));
-      });
-    supabase
-      .rpc("blocked_ranges", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() })
-      .then(({ data }) => {
-        if (alive) setBlocked(blocksToWindows((data as { starts_at: string; ends_at: string }[]) ?? [], day));
-      });
+    Promise.all([
+      supabase.rpc("blocked_ranges", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() }),
+      supabase.rpc("booked_ranges", {
+        p_barber_id: barberId,
+        p_from: from.toISOString(),
+        p_to: to.toISOString(),
+        p_exclude_appointment_id: null,
+      }),
+    ]).then(([blocks, booked]) => {
+      if (!alive) return;
+      const rows = [
+        ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
+        ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
+      ];
+      setBlocked(blocksToWindows(rows, day));
+    });
     return () => {
       alive = false;
     };
   }, [days, dayIdx, barberId]);
-
-  function isBooked(t: string) {
-    const [h, m] = t.split(":").map(Number);
-    const d = new Date(days[dayIdx].date);
-    d.setHours(h, m, 0, 0);
-    return booked.includes(d.getTime());
-  }
 
   // Itens da comanda: corte do plano primeiro (coberto), depois avulsos, depois produtos.
   const items = useMemo(() => {
@@ -444,26 +458,20 @@ export function AgendarForm({
           </p>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {slots.map((t) => {
-              const occupied = isBooked(t);
-              return (
-                <button
-                  key={t}
-                  disabled={occupied}
-                  onClick={() => setTime(t)}
-                  className={cn(
-                    "rounded-md border py-2 text-body tabular transition-colors",
-                    occupied
-                      ? "cursor-not-allowed border-border-subtle text-text-muted line-through opacity-60"
-                      : time === t
-                        ? "border-2 border-accent bg-accent-wash text-accent"
-                        : "border-border text-text hover:border-accent"
-                  )}
-                >
-                  {t}
-                </button>
-              );
-            })}
+            {slots.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTime(t)}
+                className={cn(
+                  "rounded-md border py-2 text-body tabular transition-colors",
+                  time === t
+                    ? "border-2 border-accent bg-accent-wash text-accent"
+                    : "border-border text-text hover:border-accent"
+                )}
+              >
+                {t}
+              </button>
+            ))}
           </div>
         )}
       </section>

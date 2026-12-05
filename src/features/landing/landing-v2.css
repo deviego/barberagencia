@@ -331,3 +331,15 @@ html:has(#landing) {
     transition-duration: 0.45s;
   }
 }
+
+/* Contagem regressiva Só Fila: número troca com um flash curto */
+@keyframes lv2-tick {
+  from { opacity: 0.35; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.lv2-tick {
+  animation: lv2-tick 0.35s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv2-tick { animation: none; }
+}

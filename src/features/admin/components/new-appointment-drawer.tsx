@@ -20,7 +20,7 @@ interface ClientWithPlan {
   plan: { comboPlanId: string; name: string; saldo: number } | null;
 }
 interface Barber { id: string; name: string }
-interface Service { id: string; name: string; price_brl: number; is_child_service?: boolean }
+interface Service { id: string; name: string; price_brl: number; duration_min?: number; is_child_service?: boolean }
 interface WorkingHour { barber_id: string; weekday: number; start_min: number; end_min: number }
 interface Child { id: string; name: string; age: number | null }
 
@@ -60,7 +60,6 @@ export function NewAppointmentDrawer({
   const [childId, setChildId] = useState<string | null>(null);
   const [dayIdx, setDayIdx] = useState(0);
   const [time, setTime] = useState<string | null>(null);
-  const [booked, setBooked] = useState<number[]>([]);
   const [blocked, setBlocked] = useState<SlotWindow[]>([]);
 
   const allClients = useMemo(() => {
@@ -144,6 +143,11 @@ export function NewAppointmentDrawer({
     });
   }, []);
 
+  const needMin = useMemo(() => {
+    if (mode === "plan") return stepMin;
+    return services.find((s) => s.id === serviceId)?.duration_min ?? stepMin;
+  }, [mode, serviceId, services, stepMin]);
+
   const slots = useMemo(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) return [];
@@ -151,13 +155,13 @@ export function NewAppointmentDrawer({
     const windows = workingHours
       .filter((x) => x.barber_id === barberId && x.weekday === wd)
       .map((w) => ({ startMin: w.start_min, endMin: w.end_min }));
-    return buildDaySlots({ windows, stepMin, blocked });
-  }, [days, dayIdx, barberId, workingHours, stepMin, blocked]);
+    return buildDaySlots({ windows, stepMin, needMin, blocked });
+  }, [days, dayIdx, barberId, workingHours, stepMin, needMin, blocked]);
 
   useEffect(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) {
-      setBooked([]);
+      setBlocked([]);
       return;
     }
     const from = new Date(day);
@@ -166,27 +170,30 @@ export function NewAppointmentDrawer({
     to.setDate(to.getDate() + 1);
     const supabase = createSupabaseBrowserClient();
     let alive = true;
-    supabase
-      .rpc("booked_starts", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() })
-      .then(({ data }) => {
-        if (alive) setBooked(((data as string[]) ?? []).map((s) => new Date(s).getTime()));
-      });
-    supabase
-      .rpc("blocked_ranges", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() })
-      .then(({ data }) => {
-        if (alive) setBlocked(blocksToWindows((data as { starts_at: string; ends_at: string }[]) ?? [], day));
-      });
+    Promise.all([
+      supabase.rpc("blocked_ranges", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() }),
+      supabase.rpc("booked_ranges", {
+        p_barber_id: barberId,
+        p_from: from.toISOString(),
+        p_to: to.toISOString(),
+        p_exclude_appointment_id: null,
+      }),
+    ]).then(([blocks, booked]) => {
+      if (!alive) return;
+      const rows = [
+        ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
+        ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
+      ];
+      setBlocked(blocksToWindows(rows, day));
+    });
     return () => {
       alive = false;
     };
   }, [days, dayIdx, barberId]);
 
-  function isBooked(t: string) {
-    const [h, m] = t.split(":").map(Number);
-    const d = new Date(days[dayIdx].date);
-    d.setHours(h, m, 0, 0);
-    return booked.includes(d.getTime());
-  }
+  useEffect(() => {
+    if (time && !slots.includes(time)) setTime(null);
+  }, [slots, time]);
 
   function submit() {
     setError(null);
@@ -454,26 +461,20 @@ export function NewAppointmentDrawer({
               </p>
             ) : (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {slots.map((t) => {
-                  const occupied = isBooked(t);
-                  return (
-                    <button
-                      key={t}
-                      disabled={occupied}
-                      onClick={() => setTime(t)}
-                      className={cn(
-                        "rounded-md border py-2 text-body tabular transition-colors",
-                        occupied
-                          ? "cursor-not-allowed border-border-subtle text-text-muted line-through opacity-60"
-                          : time === t
-                            ? "border-2 border-accent bg-accent-wash text-accent"
-                            : "border-border text-text hover:border-accent"
-                      )}
-                    >
-                      {t}
-                    </button>
-                  );
-                })}
+                {slots.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setTime(t)}
+                    className={cn(
+                      "rounded-md border py-2 text-body tabular transition-colors",
+                      time === t
+                        ? "border-2 border-accent bg-accent-wash text-accent"
+                        : "border-border text-text hover:border-accent"
+                    )}
+                  >
+                    {t}
+                  </button>
+                ))}
               </div>
             )}
           </div>

@@ -2,6 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import {
+  FIXED_PLAN_MESSAGES,
+  fixedAnchorTooFar,
+  saoPauloToday,
+  parseEveryWeeks,
+  type FixedEveryWeeks,
+  type FixedSlotInput,
+} from "./fixed-plan-types";
 import { isPublicStorageUrl } from "@/lib/storage/public-url";
 import { getRequestOrigin } from "@/lib/http";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -24,7 +32,8 @@ import {
   notifyServiceAdded,
   notifyInvite,
 } from "@/server/notifications/notify";
-import { checkFeature, checkLimit, guardNewSubscriber } from "@/lib/plan/effective";
+import { checkFeature, checkLimit, guardNewSubscriber } from "@/lib/plan/effective"
+import { assertSlotFree } from "@/lib/schedule/occupancy";
 
 async function setStatus(
   id: string,
@@ -332,13 +341,46 @@ export async function assignComboToClient(clientId: string, comboPlanId: string)
   return { ok: true as const };
 }
 
+/** #214: valida frequência e âncora do horário fixo e traduz os erros da função do banco. */
+function fixedSlotArgs(slot: FixedSlotInput): { everyWeeks: FixedEveryWeeks; anchorDate: string | null } | { error: string } {
+  const everyWeeks = slot.everyWeeks === undefined ? 1 : parseEveryWeeks(slot.everyWeeks);
+  if (!everyWeeks) return { error: FIXED_PLAN_MESSAGES.invalidFrequency };
+  const anchor = slot.anchorDate ?? null;
+  if (anchor !== null && !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return { error: FIXED_PLAN_MESSAGES.invalidDate };
+  if (anchor !== null && Number.isNaN(Date.parse(`${anchor}T00:00:00Z`))) return { error: FIXED_PLAN_MESSAGES.invalidDate };
+  if (anchor !== null && fixedAnchorTooFar(anchor, saoPauloToday())) return { error: FIXED_PLAN_MESSAGES.anchorTooFar };
+  return { everyWeeks, anchorDate: anchor };
+}
+function fixedPlanError(message: string): string {
+  if (message.includes("FIXED_EVERY_WEEKS_INVALID")) return FIXED_PLAN_MESSAGES.invalidFrequency;
+  if (message.includes("FIXED_ANCHOR_WEEKDAY")) return FIXED_PLAN_MESSAGES.anchorWeekday;
+  if (message.includes("FIXED_ANCHOR_PAST")) return FIXED_PLAN_MESSAGES.anchorPast;
+  return message;
+}
+/** Próximo horário fixo gerado (ISO) para mostrar "Próximo: 08/12". */
+async function nextFixedAt(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, clientId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("appointments")
+    .select("start_at")
+    .eq("client_id", clientId)
+    .eq("consumed_from_plan", true)
+    .gt("start_at", new Date().toISOString())
+    .neq("status", "CANCELLED")
+    .order("start_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return (data?.start_at as string | undefined) ?? null;
+}
+
 /** Ativa uma assinatura de HORÁRIO FIXO — o admin define dia/hora/barbeiro/serviço e o
  *  sistema reserva/agenda os cortes semanais. */
 export async function activateFixedPlan(
   clientId: string,
   comboPlanId: string,
-  slot: { weekday: number; startMin: number; barberId: string }
+  slot: FixedSlotInput
 ) {
+  const args = fixedSlotArgs(slot);
+  if ("error" in args) return { ok: false as const, error: args.error };
   const refused = await refuseInvitedClient(clientId);
   if (refused) return { ok: false as const, error: refused };
   const gate = await guardNewSubscriber(clientId);
@@ -351,8 +393,10 @@ export async function activateFixedPlan(
     p_start_min: slot.startMin,
     p_barber_id: slot.barberId,
     p_service_id: null, // serviço vem do plano (combo_plans.service_id)
+    p_every_weeks: args.everyWeeks,
+    p_anchor_date: args.anchorDate,
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: fixedPlanError(error.message) };
   try {
     await notifyPlanSubscribed(clientId, comboPlanId);
   } catch {
@@ -361,7 +405,7 @@ export async function activateFixedPlan(
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
-  return { ok: true as const };
+  return { ok: true as const, nextAt: await nextFixedAt(supabase, clientId) };
 }
 
 /** Reposição manual de um corte do plano fixo (o admin decide em caso de falta). */
@@ -454,28 +498,41 @@ export async function adjustClientCuts(clientId: string, delta: number) {
   return { ok: true as const, saldo: next };
 }
 
-/** [Admin] Altera o dia/horário/barbeiro do plano FIXO do cliente e reagenda as reservas. */
-export async function changeFixedPlanSlot(
-  clientId: string,
-  input: { weekday: number; startMin: number; barberId: string }
-) {
+/**
+ * [Admin] Altera dia/horário/barbeiro e (#214) a frequência e o primeiro horário do plano FIXO.
+ * Pela mesma função de ativação: confere a equipe e a barbearia do barbeiro, cancela só as
+ * reservas fixas futuras não atendidas nem debitadas e gera as novas, numa transação.
+ */
+export async function changeFixedPlanSlot(clientId: string, input: FixedSlotInput) {
   if (!clientId) return { ok: false as const, error: "Cliente inválido." };
   if (!input.barberId) return { ok: false as const, error: "Selecione o barbeiro." };
   if (input.weekday < 0 || input.weekday > 6 || input.startMin < 0 || input.startMin >= 1440)
     return { ok: false as const, error: "Dia/horário inválidos." };
+  const args = fixedSlotArgs(input);
+  if ("error" in args) return { ok: false as const, error: args.error };
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const { data: sub } = await supabase
     .from("client_subscriptions")
-    .update({ fixed_weekday: input.weekday, fixed_start_min: input.startMin, fixed_barber_id: input.barberId })
+    .select("combo_plan_id, fixed_service_id")
     .eq("client_id", clientId)
-    .eq("status", "ACTIVE");
-  if (error) return { ok: false as const, error: error.message };
-  // Remove as reservas futuras do slot antigo e recria no novo (mesmo serviço do plano).
-  await supabase.rpc("cancel_future_plan_appointments", { p_client_id: clientId });
-  await supabase.rpc("ensure_fixed_reservations", { p_client_id: clientId });
+    .eq("status", "ACTIVE")
+    .limit(1)
+    .maybeSingle();
+  if (!sub) return { ok: false as const, error: "Cliente sem plano fixo ativo." };
+  const { error } = await supabase.rpc("activate_fixed_plan", {
+    p_client_id: clientId,
+    p_combo_id: sub.combo_plan_id as string,
+    p_weekday: input.weekday,
+    p_start_min: input.startMin,
+    p_barber_id: input.barberId,
+    p_service_id: (sub.fixed_service_id as string | null) ?? null,
+    p_every_weeks: args.everyWeeks,
+    p_anchor_date: args.anchorDate,
+  });
+  if (error) return { ok: false as const, error: fixedPlanError(error.message) };
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agenda");
-  return { ok: true as const };
+  return { ok: true as const, nextAt: await nextFixedAt(supabase, clientId) };
 }
 
 /** Cria um cliente rápido (admin) para agendar na hora. Retorna id + nome.
@@ -683,12 +740,14 @@ export async function createAppointmentAdmin(input: {
   const user = await getSessionUser();
   if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
 
+  let needMin = 30;
+  if (!input.usePlan && input.serviceId) {
+    const { data: svcDur } = await supabase.from("services").select("duration_min").eq("id", input.serviceId).maybeSingle();
+    if (svcDur?.duration_min) needMin = Number(svcDur.duration_min);
+  }
   if (input.barberId) {
-    const from = new Date(input.startAt).toISOString();
-    const to = new Date(new Date(input.startAt).getTime() + 1000).toISOString();
-    const { data: blocks } = await supabase.rpc("blocked_ranges", { p_barber_id: input.barberId, p_from: from, p_to: to });
-    if (Array.isArray(blocks) && blocks.length > 0)
-      return { ok: false as const, error: "Agenda travada neste horário — a barbearia está fechada ou o barbeiro está indisponível. Escolha outro horário." };
+    const fit = await assertSlotFree(supabase, input.barberId, input.startAt, needMin);
+    if (!fit.ok) return { ok: false as const, error: fit.error };
   }
 
   const { data, error } = await supabase
@@ -795,8 +854,10 @@ export async function approvePlanRequest(id: string) {
 /** Aprova um pedido de assinatura de plano FIXO, definindo o slot (dia/hora/barbeiro/serviço). */
 export async function approveFixedPlanRequest(
   id: string,
-  slot: { weekday: number; startMin: number; barberId: string }
+  slot: FixedSlotInput
 ) {
+  const args = fixedSlotArgs(slot);
+  if ("error" in args) return { ok: false as const, error: args.error };
   const supabase = await createSupabaseServerClient();
   const { data: req } = await supabase
     .from("plan_requests")
@@ -816,8 +877,10 @@ export async function approveFixedPlanRequest(
     p_start_min: slot.startMin,
     p_barber_id: slot.barberId,
     p_service_id: null, // serviço vem do plano (combo_plans.service_id)
+    p_every_weeks: args.everyWeeks,
+    p_anchor_date: args.anchorDate,
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: fixedPlanError(error.message) };
   try {
     await notifyPlanSubscribed(req.client_id, req.combo_plan_id);
   } catch {
@@ -830,7 +893,7 @@ export async function approveFixedPlanRequest(
   revalidatePath("/admin/solicitacoes");
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
-  return { ok: true as const };
+  return { ok: true as const, nextAt: await nextFixedAt(supabase, req.client_id) };
 }
 
 /** Recusa um pedido de plano (nada muda no plano). */
@@ -1194,4 +1257,22 @@ export async function adminCancelAppointment(id: string) {
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
   return { ok: !error, error: error?.message };
+}
+
+/** Liga/desliga o aceite automático das solicitações de agendamento. */
+export async function setAutoAcceptAppointments(enabled: boolean) {
+  const supabase = await createSupabaseServerClient();
+  const user = await getSessionUser();
+  if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
+  const { error } = await supabase.from("tenant_settings").upsert(
+    {
+      tenant_id: user.tenantId,
+      auto_accept_appointments: !!enabled,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "tenant_id" }
+  );
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/admin/solicitacoes");
+  return { ok: true as const };
 }

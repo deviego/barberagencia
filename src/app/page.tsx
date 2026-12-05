@@ -3,6 +3,8 @@ import Image from "next/image";
 import { LandingHeader } from "@/features/landing/components/landing-header";
 import { LandingFooter } from "@/features/landing/components/landing-footer";
 import { LandingJsonLd } from "@/features/seo/landing-json-ld";
+import { MetaPixel } from "@/features/landing/components/meta-pixel";
+import { PromoCountdown } from "@/features/landing/components/promo-countdown";
 import { LANDING_SEO_METADATA } from "@/features/seo/site";
 import { DeviceShowcase } from "@/features/landing/components/device-showcase";
 import { Faq } from "@/features/landing/components/faq";
@@ -11,6 +13,8 @@ import { LandingMotion } from "@/features/landing/components/landing-motion";
 import { Beams } from "@/features/landing/components/beams";
 import { AgendaMock, PlanMock, QueueVisual, TurnMock } from "@/features/landing/components/landing-mocks";
 import "@/features/landing/landing-v2.css";
+import { FILA_ANNUAL_OFFER, FILA_PROMO_ENDS_AT } from "@/features/landing/fila-content";
+import Link from "next/link";
 import {
   AFTER,
   BEFORE,
@@ -42,6 +46,7 @@ const delay = (i: number) => ({ ["--d" as string]: i });
 export default function LandingPage() {
   return (
     <div id="landing" className="min-h-screen overflow-x-clip bg-bg text-text" style={{ fontFamily: "var(--bb-font-ui)" }}>
+      <MetaPixel />
       <LandingMotion rootId="landing" />
       <LandingHeader />
       <LandingJsonLd />
@@ -286,7 +291,7 @@ export default function LandingPage() {
                     sem bagunça no balcão
                   </h2>
                   <p className="m-0 text-[16px] leading-[1.55] text-text-2">
-                    Para quem atende por ordem de chegada: o cliente entra na fila sozinho, pega a senha como no banco e
+                    Para quem atende por ordem de chegada: o cliente entra pelo QR na parede, com login, ou pega a senha no totem, como no banco, e
                     acompanha a vez dele, sem ficar perguntando no balcão.
                   </p>
                 </div>
@@ -354,8 +359,8 @@ export default function LandingPage() {
               sua barbearia
             </h2>
             <p className="m-0 max-w-[600px] text-[15px] leading-[1.55] text-text-2">
-              <strong className="font-bold text-accent">Promoção de fim de ano:</strong> Personal e Essencial com preço
-              promocional nos 2 primeiros meses. Sem adesão · cancelamento livre.
+              <strong className="font-bold text-accent">Promoção de fim de ano:</strong> Só Fila a R$ 29,90/mês (anual).
+              Personal e Essencial com preço promocional nos 2 primeiros meses. Sem adesão · cancelamento livre.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
@@ -376,6 +381,66 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
+
+          {/* Só Fila — promoção com timer → /fila */}
+          <div
+            data-reveal
+            className="lv2-card relative flex flex-col gap-5 overflow-hidden p-[30px] md:flex-row md:items-center md:justify-between md:gap-8"
+            style={{
+              border: "2px solid var(--bb-accent)",
+              boxShadow:
+                "inset 0 1px 0 0 rgba(255,255,255,.08), 0 40px 80px -36px color-mix(in srgb, var(--bb-gold-500) 45%, transparent)",
+            }}
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-pill bg-accent px-3 py-1 text-[11px] font-bold text-text-inverse">
+                  Novo
+                </span>
+                <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
+                  Só a fila
+                </span>
+              </div>
+              <div className="font-display text-[30px] font-extrabold uppercase leading-none sm:text-[34px]">
+                Só Fila
+              </div>
+              <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+                <span className="font-display text-[46px] font-black leading-none text-accent">
+                  {FILA_ANNUAL_OFFER.price}
+                </span>
+                <span className="pb-1 text-[12px] text-text-muted">no plano anual</span>
+              </div>
+              <p className="m-0 max-w-[520px] text-[14px] leading-[1.55] text-text-2">
+                QR na parede, totem no balcão e painel na TV com som. Sem agenda, sem vitrine e sem o resto —
+                só a fila ligada, pronta para usar.
+              </p>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] text-text">
+                <li className="flex items-start gap-2">
+                  <Icon name="check" size={15} className="mt-0.5 shrink-0 text-[color:var(--bb-success)]" />
+                  Fila com senha por QR e totem
+                </li>
+                <li className="flex items-start gap-2">
+                  <Icon name="check" size={15} className="mt-0.5 shrink-0 text-[color:var(--bb-success)]" />
+                  Painel na TV com som a cada chamada
+                </li>
+                <li className="flex items-start gap-2">
+                  <Icon name="check" size={15} className="mt-0.5 shrink-0 text-[color:var(--bb-success)]" />
+                  Sem adesão e sem custo de setup
+                </li>
+              </ul>
+            </div>
+            <div className="flex w-full shrink-0 flex-col gap-3 md:w-[280px]">
+              <PromoCountdown endsAt={FILA_PROMO_ENDS_AT} label="Promoção acaba em" />
+              <Link
+                href="/fila"
+                className="rounded-pill bg-accent py-3.5 text-center text-[14px] font-bold text-text-inverse transition-opacity hover:opacity-90"
+              >
+                Ver a Só Fila
+              </Link>
+              <p className="m-0 text-center text-[11px] text-text-muted">{FILA_ANNUAL_OFFER.condition}</p>
+            </div>
+          </div>
+
           <div className="grid items-stretch gap-5 pt-3 md:grid-cols-2 lg:grid-cols-3">
             {PLANS.map((pl, i) => (
               <div

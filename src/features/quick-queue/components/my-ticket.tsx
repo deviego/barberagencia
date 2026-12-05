@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leaveQuickQueue } from "../actions";
 import {
@@ -196,6 +197,12 @@ function MyTicketBody({
         >
           {ticket.number}
         </p>
+        {/* #208: com quem vai cortar (primeiro nome); atualiza junto com a consulta. */}
+        {!final && ticket.barber && (
+          <p className="mt-1 flex items-center gap-1.5 text-body-lg font-semibold text-text">
+            <Scissors size={16} aria-hidden="true" /> {ticket.barber}
+          </p>
+        )}
 
         {/* Mudanças da fila anunciadas no leitor de tela sem roubar o foco. */}
         <div role="status" aria-live="polite" className="mt-3 flex flex-col items-center gap-1">
