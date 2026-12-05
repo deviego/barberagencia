@@ -33,16 +33,14 @@ export function Switch({
         onChange?.(v);
       }}
       className={cn(
-        "relative h-7 w-12 flex-shrink-0 rounded-pill border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-        on
-          ? "border-accent bg-accent shadow-[0_0_0_1px_var(--bb-accent)]"
-          : "border-text-muted bg-elevated"
+        "inline-flex h-6 w-11 flex-shrink-0 items-center rounded-pill p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+        on ? "bg-accent justify-end" : "bg-n-700 justify-start ring-1 ring-inset ring-n-400"
       )}
     >
       <span
         className={cn(
-          "absolute top-1 h-5 w-5 rounded-full shadow-sm transition-all",
-          on ? "left-6 bg-text-inverse" : "left-1 bg-text"
+          "block h-4 w-4 rounded-full shadow-sm transition-colors",
+          on ? "bg-text-inverse" : "bg-text"
         )}
       />
     </button>
