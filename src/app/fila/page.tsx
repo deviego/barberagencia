@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { LandingHeader } from "@/features/landing/components/landing-header";
 import { LandingFooter } from "@/features/landing/components/landing-footer";
 import { MetaPixel } from "@/features/landing/components/meta-pixel";
+import { PromoCountdown } from "@/features/landing/components/promo-countdown";
 import { Icon } from "@/features/landing/components/icon";
 import { QueueVisual } from "@/features/landing/components/landing-mocks";
 import { salesWaLink } from "@/features/landing/content";
-import { FILA_ANNUAL_OFFER, FILA_PAGE_STEPS, filaWaMessage } from "@/features/landing/fila-content";
+import { FILA_ANNUAL_OFFER, FILA_PAGE_STEPS, FILA_PROMO_ENDS_AT, filaWaMessage } from "@/features/landing/fila-content";
 import "@/features/landing/landing-v2.css";
 
 const TITLE = "Só Fila por R$ 29,90/mês — fila com senha para barbearia | Barber Agência";
@@ -51,6 +52,9 @@ export default async function FilaPage({
               <span>
                 {FILA_ANNUAL_OFFER.price} <span className="text-text-muted">no anual</span>
               </span>
+            </div>
+            <div className="w-full max-w-[360px]">
+              <PromoCountdown endsAt={FILA_PROMO_ENDS_AT} />
             </div>
             <h1 className="m-0 font-display text-[44px] font-black uppercase leading-[0.95] sm:text-[72px]">
               Fila com senha, <span className="text-accent">igual banco.</span>
