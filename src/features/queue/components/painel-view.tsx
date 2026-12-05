@@ -127,16 +127,17 @@ export function PainelView({
                   key={s.id}
                   className="flex min-w-[280px] flex-col items-center gap-2 rounded-2xl border-2 border-accent bg-accent-wash px-10 py-8 shadow-lg"
                 >
-                  <span className="font-display text-[128px] font-black leading-none text-accent">#{s.ticket}</span>
+                  {/* #208: "#12 · Carlos" — senha e barbeiro que vai atender, lado a lado. */}
+                  <span className="flex flex-wrap items-baseline justify-center gap-x-3 leading-none">
+                    <span className="font-display text-[128px] font-black leading-none text-accent">#{s.ticket}</span>
+                    {s.barber && (
+                      <span className="font-display text-[56px] font-black leading-none text-text">· {s.barber}</span>
+                    )}
+                  </span>
                   <span className="text-h2 font-bold text-text">{s.firstName}</span>
                   {s.hasPlan && (
                     <span className="rounded-pill bg-accent px-3 py-0.5 text-body font-bold uppercase tracking-wide text-text-inverse">
                       Plano
-                    </span>
-                  )}
-                  {s.barber && (
-                    <span className="flex items-center gap-1.5 text-h5 text-text-2">
-                      <Scissors size={18} /> {s.barber}
                     </span>
                   )}
                 </div>
@@ -177,6 +178,11 @@ export function PainelView({
                 >
                   <span className="font-display text-h2 font-bold text-text tabular">#{w.ticket}</span>
                   <span className="max-w-[140px] truncate text-body text-text-2">{w.firstName}</span>
+                  {w.barber && (
+                    <span className="flex max-w-[140px] items-center gap-1 truncate text-caption font-semibold text-text-2">
+                      <Scissors size={12} className="shrink-0" /> {w.barber}
+                    </span>
+                  )}
                   {w.hasPlan && (
                     <span className="rounded-pill bg-accent-wash px-2 py-0.5 text-caption font-bold uppercase text-accent">Plano</span>
                   )}
@@ -197,7 +203,10 @@ export function PainelView({
             <span className="flex items-center gap-2 text-overline uppercase tracking-[0.2em] text-accent">
               <BellRing size={20} /> Chamando
             </span>
-            <span className="font-display text-[160px] font-black leading-none text-accent">#{alert.ticket}</span>
+            <span className="flex flex-wrap items-baseline justify-center gap-x-4 leading-none">
+              <span className="font-display text-[160px] font-black leading-none text-accent">#{alert.ticket}</span>
+              {alert.barber && <span className="font-display text-[64px] font-black leading-none text-text">· {alert.barber}</span>}
+            </span>
             <span className="text-h1 font-bold text-text">{alert.firstName}</span>
             <span className="text-h5 text-text-2">Dirija-se ao balcão, por favor</span>
           </div>

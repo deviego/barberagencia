@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
 import { safeEqual } from "@/lib/crypto/safe-equal";
+import { barberFirstName } from "./barber-name";
 
 export type QueueBoardItem = {
   id: string;
@@ -16,6 +17,7 @@ export type QueueBoardItem = {
 };
 
 type PgClient = ReturnType<typeof createSupabaseAdminClient>;
+
 /** Mapa client_id -> nome do plano (null se sem nome) para assinaturas ATIVAS. */
 async function activePlansByClient(client: PgClient, ids: (string | null | undefined)[]): Promise<Map<string, string | null>> {
   const uniq = [...new Set(ids.filter(Boolean) as string[])];
@@ -47,7 +49,7 @@ export async function getQueueBoard(tenantId: string): Promise<{
     ticket: r.ticket_number,
     status: r.status,
     firstName: ((r.clients?.name as string) ?? "").split(" ")[0] || "Cliente",
-    barber: (r.barbers?.name as string) ?? null,
+    barber: barberFirstName(r.barbers?.name),
     calledAt: (r.called_at as string) ?? null,
     hasPlan: false,
     planName: null,
@@ -111,6 +113,8 @@ export type MyTicket = {
   status: "WAITING" | "IN_SERVICE" | "DONE" | "LEFT";
   serviceId: string | null;
   barberId: string | null;
+  /** Primeiro nome do barbeiro atribuído (#208); null = qualquer barbeiro. */
+  barberName: string | null;
 };
 
 /** Senha do cliente logado hoje (sob RLS). */
@@ -119,7 +123,7 @@ export async function getMyTicket(): Promise<MyTicket | null> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const { data } = await supabase
     .from("queue_entries")
-    .select("id, ticket_number, status, service_id, barber_id")
+    .select("id, ticket_number, status, service_id, barber_id, barbers(name)")
     .eq("day", today)
     .in("status", ["WAITING", "IN_SERVICE"])
     .order("joined_at", { ascending: false })
@@ -132,6 +136,7 @@ export async function getMyTicket(): Promise<MyTicket | null> {
     status: data.status as MyTicket["status"],
     serviceId: (data.service_id as string) ?? null,
     barberId: (data.barber_id as string) ?? null,
+    barberName: barberFirstName((data as { barbers?: { name?: unknown } | null }).barbers?.name),
   };
 }
 
@@ -142,10 +147,31 @@ export type AdminQueueItem = {
   clientName: string;
   service: string | null;
   barber: string | null;
+  /** Barbeiro atribuído ou preferido pelo cliente (#208); null = qualquer barbeiro. */
+  barberId: string | null;
   joinedAt: string;
   hasPlan: boolean;
   planName: string | null;
+  /** #100: mostrar "Usar plano" no início do atendimento (regra do banco: plano ativo, modo
+   * permitido e corte no saldo). */
+  planUsable: boolean;
+  /** #100: senha da fila rápida, com telefone digitado e não confirmado: selo para a equipe
+   * conferir quem está na cadeira antes de usar o plano. */
+  phoneUnverified: boolean;
 };
+
+/**
+ * Clientes que aceitam "Usar plano" agora, pela regra do banco (queue_plan_usable_clients,
+ * schema-55): plano ativo, modo permitido (plano fixo não, nesta fase) e corte no saldo.
+ * A regra do plano fixo fica só no banco; aqui não se repete.
+ */
+async function planUsableClients(client: PgClient, ids: (string | null | undefined)[]): Promise<Set<string>> {
+  const uniq = [...new Set(ids.filter(Boolean) as string[])];
+  if (!uniq.length) return new Set();
+  const { data, error } = await client.rpc("queue_plan_usable_clients", { p_client_ids: uniq });
+  if (error) return new Set(); // sem a leitura, o painel não oferece "Usar plano" (avulso)
+  return new Set(((data ?? []) as string[]).map(String));
+}
 
 /** Fila do admin (WAITING + IN_SERVICE de hoje), sob RLS. */
 export async function getAdminQueue(): Promise<AdminQueueItem[]> {
@@ -153,12 +179,16 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const { data } = await supabase
     .from("queue_entries")
-    .select("id, ticket_number, status, joined_at, client_id, clients(name), services(name), barbers(name)")
+    .select("id, ticket_number, status, joined_at, client_id, barber_id, source, phone_verified, clients(name), services(name), barbers(name)")
     .eq("day", today)
     .in("status", ["WAITING", "IN_SERVICE"])
     .order("ticket_number", { ascending: true });
   const rows = (data ?? []) as any[];
-  const plans = await activePlansByClient(supabase as unknown as PgClient, rows.map((r) => r.client_id));
+  const ids = rows.map((r) => r.client_id);
+  const [plans, usable] = await Promise.all([
+    activePlansByClient(supabase as unknown as PgClient, ids),
+    planUsableClients(supabase as unknown as PgClient, ids),
+  ]);
   return rows.map((r) => ({
     id: r.id,
     ticket: r.ticket_number,
@@ -166,10 +196,25 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
     clientName: (r.clients?.name as string) ?? "Cliente",
     service: (r.services?.name as string) ?? null,
     barber: (r.barbers?.name as string) ?? null,
+    barberId: (r.barber_id as string) ?? null,
     joinedAt: r.joined_at,
     hasPlan: plans.has(r.client_id),
     planName: plans.get(r.client_id) ?? null,
+    planUsable: usable.has(r.client_id),
+    phoneUnverified: r.source === "QUICK_QUEUE" && r.phone_verified === false,
   }));
+}
+
+/** Barbeiros ativos que atendem a fila (accepts_queue), para escolher quem atende a senha (#208). Sob RLS. */
+export async function getAdminQueueBarbers(): Promise<{ id: string; name: string }[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("barbers")
+    .select("id, name")
+    .eq("active", true)
+    .eq("accepts_queue", true)
+    .order("name");
+  return (data as { id: string; name: string }[] | null) ?? [];
 }
 
 export type QueueDay = { day: string; total: number; done: number; left: number; waiting: number };
@@ -254,11 +299,16 @@ export async function getQueueConfig(
   };
 }
 
-/** Token do totem do tenant (para montar o link nas Configurações). */
+/**
+ * Chave do totem da barbearia (para montar o link nas Configurações do admin). Fica só em
+ * totem_access_keys (schema-62), tabela exclusiva do servidor: nunca em tabela que a sessão
+ * do usuário lê. Quem chama já conferiu que é admin da barbearia.
+ */
 export async function getTotemToken(tenantId: string): Promise<string | null> {
   const admin = createSupabaseAdminClient();
-  const { data } = await admin.from("tenants").select("totem_token").eq("id", tenantId).maybeSingle();
-  return (data?.totem_token as string) ?? null;
+  const { data, error } = await admin.from("totem_access_keys").select("token").eq("tenant_id", tenantId).maybeSingle();
+  if (error) return null;
+  return (data?.token as string | undefined) ?? null;
 }
 
 export type TotemData = {
@@ -271,32 +321,56 @@ export type TotemData = {
   barbers: { id: string; name: string }[];
 };
 
-/** Dados do totem — valida o token secreto. Retorna null se inválido. */
-export async function getTotemData(slug: string, token: string): Promise<TotemData | null> {
+export type TotemTenant = {
+  id: string;
+  name: string;
+  mode: "TOTEM" | "BOTH";
+  pickBarber: boolean;
+  planRequiresService: boolean;
+};
+
+/**
+ * Barbearia do totem — valida o token secreto, a fila ligada e o modo da fila.
+ * Única porta de entrada do totem: a página e as server actions usam esta função.
+ * Retorna null se o link for inválido, a fila estiver desligada ou o totem desativado (modo APP).
+ */
+export async function resolveTotemTenant(slug: string, token: string): Promise<TotemTenant | null> {
   if (!slug || !token) return null;
   const admin = createSupabaseAdminClient();
-  const { data: t } = await admin
-    .from("tenants")
-    .select("id, name, queue_enabled, totem_token")
-    .eq("subdomain", slug)
-    .maybeSingle();
-  if (!t?.queue_enabled || !safeEqual(t?.totem_token as string | null, token)) return null;
+  const { data: t } = await admin.from("tenants").select("id, name, queue_enabled").eq("subdomain", slug).maybeSingle();
+  if (!t?.queue_enabled) return null;
+  // Chave só em totem_access_keys (schema-62). Erro na leitura = recusa (falha fechado).
+  const { data: k, error: kErr } = await admin.from("totem_access_keys").select("token").eq("tenant_id", t.id).maybeSingle();
+  if (kErr || !safeEqual((k?.token as string | undefined) ?? null, token)) return null;
 
-  const [{ data: s }, services, barbers] = await Promise.all([
-    admin.from("tenant_settings").select("queue_pick_barber, queue_mode, queue_plan_requires_service").eq("tenant_id", t.id).maybeSingle(),
-    getQueueServices(t.id as string),
-    getQueueBarbers(t.id as string),
-  ]);
+  const { data: s } = await admin
+    .from("tenant_settings")
+    .select("queue_pick_barber, queue_mode, queue_plan_requires_service")
+    .eq("tenant_id", t.id)
+    .maybeSingle();
   const mode = ((s?.queue_mode as string) ?? "APP") as "TOTEM" | "APP" | "BOTH";
   if (mode === "APP") return null; // totem desativado neste modo
-  const pickBarber = Boolean(s?.queue_pick_barber);
   return {
-    tenantId: t.id as string,
+    id: t.id as string,
     name: t.name as string,
     mode,
-    pickBarber,
+    pickBarber: Boolean(s?.queue_pick_barber),
     planRequiresService: Boolean(s?.queue_plan_requires_service),
+  };
+}
+
+/** Dados do totem — valida o token secreto. Retorna null se inválido. */
+export async function getTotemData(slug: string, token: string): Promise<TotemData | null> {
+  const t = await resolveTotemTenant(slug, token);
+  if (!t) return null;
+  const [services, barbers] = await Promise.all([getQueueServices(t.id), getQueueBarbers(t.id)]);
+  return {
+    tenantId: t.id,
+    name: t.name,
+    mode: t.mode,
+    pickBarber: t.pickBarber,
+    planRequiresService: t.planRequiresService,
     services,
-    barbers: pickBarber ? barbers : [],
+    barbers: t.pickBarber ? barbers : [],
   };
 }
