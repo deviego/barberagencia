@@ -274,6 +274,23 @@ export async function getBarbers() {
   const { data } = await supabase.from("barbers").select("id, name, active").order("name");
   return data ?? [];
 }
+/** #263: chaves "o que ele atende" dos barbeiros ativos. null = falha ao carregar. */
+export async function getBarberAvailability() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("barbers")
+    .select("id, name, accepts_booking, accepts_queue")
+    .eq("active", true)
+    .order("name");
+  if (error) return null;
+  return (data ?? []).map((b) => ({
+    id: b.id as string,
+    name: b.name as string,
+    acceptsBooking: b.accepts_booking as boolean,
+    acceptsQueue: b.accepts_queue as boolean,
+  }));
+}
+
 export async function getClients() {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
