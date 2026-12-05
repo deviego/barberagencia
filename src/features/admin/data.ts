@@ -463,7 +463,7 @@ export async function getClientDetail(id: string) {
     supabase.from("clients").select("id, name, email, phone, active, status, avatar_url").eq("id", id).maybeSingle(),
     supabase
       .from("client_subscriptions")
-      .select("saldo_cortes, status, fixed_weekday, fixed_start_min, fixed_barber_id, combo_plan_id, combo_plans(name, cuts, price_brl, booking_mode)")
+      .select("saldo_cortes, status, fixed_weekday, fixed_start_min, fixed_barber_id, fixed_every_weeks, fixed_anchor_date, combo_plan_id, combo_plans(name, cuts, price_brl, booking_mode)")
       .eq("client_id", id)
       .eq("status", "ACTIVE")
       .limit(1)
@@ -475,7 +475,7 @@ export async function getClientDetail(id: string) {
       .order("start_at", { ascending: false })
       .limit(20),
   ]);
-  const [{ data: children }, { data: barbers }, { data: combos }, { count: futureFixed }] = await Promise.all([
+  const [{ data: children }, { data: barbers }, { data: combos }, { count: futureFixed }, { data: nextFixed }] = await Promise.all([
     supabase.from("children").select("id, name, age, photo_url").eq("client_id", id).order("created_at", { ascending: true }),
     supabase.from("barbers").select("id, name").eq("active", true).order("name"),
     // Planos para "Atribuir plano" na ficha (#130): os mesmos da lista de Clientes.
@@ -488,10 +488,21 @@ export async function getClientDetail(id: string) {
       .eq("consumed_from_plan", true)
       .gt("start_at", new Date().toISOString())
       .neq("status", "CANCELLED"),
+    // #214: próximo horário fixo gerado ("Próximo: 08/12").
+    supabase
+      .from("appointments")
+      .select("start_at")
+      .eq("client_id", id)
+      .eq("consumed_from_plan", true)
+      .gt("start_at", new Date().toISOString())
+      .neq("status", "CANCELLED")
+      .order("start_at", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
   ]);
   return {
     client,
-    sub,
+    sub: sub ? { ...sub, next_fixed_at: (nextFixed?.start_at as string | undefined) ?? null } : sub,
     history: history ?? [],
     children: children ?? [],
     barbers: barbers ?? [],
