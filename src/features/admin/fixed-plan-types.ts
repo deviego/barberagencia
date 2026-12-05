@@ -47,6 +47,37 @@ export function saoPauloToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** Horário fixo já salvo na assinatura (para o aviso da tela). */
+export interface SavedFixedSlot {
+  weekday: number | null;
+  startMin: number | null;
+  anchorDate: string | null;
+}
+
+/**
+ * Primeiro horário que o servidor usa quando o dono não escolhe data (schema-67), em São Paulo:
+ * com dia e hora iguais aos salvos, segue a sequência da âncora atual; senão, a próxima ocorrência.
+ */
+export function fixedFirstYmd(
+  slot: { weekday: number; startMin: number; everyWeeks: number },
+  saved?: SavedFixedSlot | null,
+  now: Date = new Date()
+): string {
+  const today = saoPauloToday(now);
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(now)
+    .split(":")
+    .map(Number);
+  const passed = slot.startMin <= h * 60 + m;
+  const day = new Date(`${today}T12:00:00Z`);
+  const keep = saved?.anchorDate && saved.weekday === slot.weekday && saved.startMin === slot.startMin;
+  const first = keep ? new Date(`${saved.anchorDate}T12:00:00Z`) : new Date(day);
+  if (!keep) first.setUTCDate(first.getUTCDate() + ((slot.weekday - day.getUTCDay() + 7) % 7));
+  const step = 7 * slot.everyWeeks;
+  while (first < day || (first.getTime() === day.getTime() && passed)) first.setUTCDate(first.getUTCDate() + step);
+  return first.toISOString().slice(0, 10);
+}
+
 /** true se a âncora (AAAA-MM-DD) passa de 12 semanas depois de hoje (AAAA-MM-DD). */
 export function fixedAnchorTooFar(anchor: string, today: string): boolean {
   const days = (Date.parse(`${anchor}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
