@@ -3,8 +3,9 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { notifyPlanRequested, notifyAppointmentRequested, notifyAppointmentCancelled, notifyServiceAdded } from "@/server/notifications/notify";
+import { notifyPlanRequested, notifyAppointmentRequested, notifyAppointmentConfirmed, notifyAppointmentCancelled, notifyServiceAdded } from "@/server/notifications/notify";
 import { checkLimit } from "@/lib/plan/effective";
+import { assertSlotFree } from "@/lib/schedule/occupancy";
 import { getMyClient } from "./data";
 
 const itemSchema = z.object({
@@ -43,18 +44,25 @@ export async function requestAppointment(input: RequestAppointmentInput) {
   if (!quota.allowed)
     return { ok: false as const, error: "A agenda da barbearia atingiu o limite do mês. Tente novamente mais tarde." };
 
-  // Bloqueio/folga: recusa horário travado pela barbearia (barbeiro ou geral).
-  if (barberId) {
-    const from = new Date(startAt).toISOString();
-    const to = new Date(new Date(startAt).getTime() + 1000).toISOString();
-    const { data: blocks } = await supabase.rpc("blocked_ranges", { p_barber_id: barberId, p_from: from, p_to: to });
-    if (Array.isArray(blocks) && blocks.length > 0)
-      return { ok: false as const, error: "Esse horário está bloqueado na agenda." };
-  }
-
   const firstServiceIdx = items.findIndex((i) => i.kind === "service");
   const primaryServiceRef = firstServiceIdx >= 0 ? items[firstServiceIdx].refId ?? null : null;
-  const requestExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const needMin = items
+    .filter((i) => i.kind === "service")
+    .reduce((s, i) => s + (i.durationMin ?? 0) * i.qty, 0);
+
+  // Folga + duração dos agendamentos já marcados: o horário precisa caber inteiro.
+  if (barberId) {
+    const fit = await assertSlotFree(supabase, barberId, startAt, needMin);
+    if (!fit.ok) return { ok: false as const, error: fit.error };
+  }
+
+  const { data: settings } = await supabase
+    .from("tenant_settings")
+    .select("auto_accept_appointments")
+    .eq("tenant_id", client.tenant_id)
+    .maybeSingle();
+  const autoAccept = !!settings?.auto_accept_appointments;
+  const requestExpiresAt = autoAccept ? null : new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
   // Combo: se o plano tem serviços definidos, a visita cobre TODOS eles (1 uso do
   // saldo). Sem serviços definidos (plano legado), cobre só o 1º serviço.
@@ -76,7 +84,7 @@ export async function requestAppointment(input: RequestAppointmentInput) {
       service_id: primaryServiceRef,
       combo_plan_id: usePlan ? comboPlanId ?? null : null,
       start_at: startAt,
-      status: "REQUESTED",
+      status: autoAccept ? "CONFIRMED" : "REQUESTED",
       request_expires_at: requestExpiresAt,
       consumed_from_plan: usePlan,
       payment_method: paymentMethod ?? null,
@@ -114,7 +122,8 @@ export async function requestAppointment(input: RequestAppointmentInput) {
   }
 
   try {
-    await notifyAppointmentRequested(data.id as string);
+    if (autoAccept) await notifyAppointmentConfirmed(data.id as string);
+    else await notifyAppointmentRequested(data.id as string);
   } catch {
     /* notificação não deve quebrar o fluxo */
   }
@@ -357,19 +366,29 @@ export async function rescheduleAppointment(id: string, startAtISO: string) {
   if (!appt) return { ok: false as const, error: "Agendamento não encontrado" };
   if (appt.status === "CONFIRMED")
     return { ok: false as const, error: "Agendamento confirmado não pode ser reagendado, apenas cancelado." };
-  if (appt.barber_id) {
-    const from = new Date(startAtISO).toISOString();
-    const to = new Date(new Date(startAtISO).getTime() + 1000).toISOString();
-    const { data: blocks } = await supabase.rpc("blocked_ranges", { p_barber_id: appt.barber_id as string, p_from: from, p_to: to });
-    if (Array.isArray(blocks) && blocks.length > 0)
-      return { ok: false as const, error: "Esse horário está bloqueado na agenda." };
+  let needMin = 30;
+  {
+    const { data: items } = await supabase
+      .from("appointment_items")
+      .select("duration_min, qty, kind")
+      .eq("appointment_id", id);
+    const sum = ((items ?? []) as { duration_min: number; qty: number; kind: string }[])
+      .filter((i) => i.kind === "service")
+      .reduce((s, i) => s + (i.duration_min ?? 0) * (i.qty ?? 1), 0);
+    if (sum > 0) needMin = sum;
   }
-  const requestExpiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  if (appt.barber_id) {
+    const fit = await assertSlotFree(supabase, appt.barber_id as string, startAtISO, needMin, id);
+    if (!fit.ok) return { ok: false as const, error: fit.error };
+  }
+  const { data: settings } = await supabase.from("tenant_settings").select("auto_accept_appointments").maybeSingle();
+  const autoAccept = !!settings?.auto_accept_appointments;
+  const requestExpiresAt = autoAccept ? null : new Date(Date.now() + 10 * 60 * 1000).toISOString();
   const { error } = await supabase
     .from("appointments")
     .update({
       start_at: startAtISO,
-      status: "REQUESTED",
+      status: autoAccept ? "CONFIRMED" : "REQUESTED",
       request_expires_at: requestExpiresAt,
       rescheduled_from: id,
       no_show: false,

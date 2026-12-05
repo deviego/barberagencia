@@ -21,6 +21,12 @@ export default async function ReagendarPage({ params }: { params: Promise<{ id: 
     one(appt.services as { name: string }[] | { name: string })?.name ??
     one(appt.combo_plans as { name: string }[] | { name: string })?.name ??
     "Corte";
+  const items = (appt.appointment_items as { kind: string; duration_min: number; qty: number }[] | null) ?? [];
+  const durationFromItems = items
+    .filter((i) => i.kind === "service")
+    .reduce((s, i) => s + (i.duration_min ?? 0) * (i.qty ?? 1), 0);
+  const svcDur = one(appt.services as { duration_min?: number }[] | { duration_min?: number })?.duration_min;
+  const durationMin = durationFromItems > 0 ? durationFromItems : Number(svcDur ?? 30);
 
   return (
     <div className="flex flex-col gap-5">
@@ -33,6 +39,7 @@ export default async function ReagendarPage({ params }: { params: Promise<{ id: 
         currentStartAt={appt.start_at as string}
         workingHours={workingHours}
         stepMin={slotStep}
+        durationMin={durationMin}
       />
     </div>
   );

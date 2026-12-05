@@ -152,7 +152,7 @@ export async function getAppointmentForReschedule(id: string) {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("appointments")
-    .select("id, start_at, status, barber_id, service_id, combo_plan_id, consumed_from_plan, barbers(name), services(name), combo_plans(name)")
+    .select("id, start_at, status, barber_id, service_id, combo_plan_id, consumed_from_plan, barbers(name), services(name, duration_min), combo_plans(name), appointment_items(kind, duration_min, qty)")
     .eq("id", id)
     .maybeSingle();
   return data;
