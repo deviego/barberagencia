@@ -52,4 +52,7 @@ schema-63-tenants-drop-totem-token.sql
 schema-64-quick-queue-identify-tenant-caps.sql
 schema-65-auth-provider-profile-only.sql
 schema-66-cadastro-contato-convite.sql
+schema-67-plano-fixo-frequencia.sql
 schema-69-barbeiro-atende-agendamento.sql
+schema-70-booked-ranges-auto-accept.sql
+schema-71-fixed-plan-duration-overlap.sql

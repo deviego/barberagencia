@@ -138,7 +138,7 @@ export const OFFER_PERKS: { icon: string; title: string; desc: string }[] = [
 
 /** Fila de atendimento (Essencial e Advance): como o cliente usa. */
 export const QUEUE_STEPS: { icon: string; title: string; desc: string }[] = [
-  { icon: "qr-code", title: "Escaneia o QR ou usa o totem", desc: "Na chegada, o cliente entra na fila sozinho, sem precisar chamar ninguém no balcão." },
+  { icon: "qr-code", title: "Escaneia o QR ou usa o totem", desc: "Na chegada, o cliente escaneia o QR na parede e entra com o login dele, ou pega a senha no totem do balcão." },
   { icon: "ticket", title: "Pega a senha, como no banco", desc: "Ele recebe a senha na hora e pode escolher o serviço e, se você permitir, o barbeiro." },
   { icon: "tv", title: "Acompanha pelo celular ou pela TV", desc: "Vê quem está na vez e as próximas senhas no celular ou no painel da TV, que toca um sino a cada chamada." },
 ];
