@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2, MessageCircle } from "lucide-react";
 import { salesWaLink, WA_MESSAGES } from "@/features/landing/content";
+import { trackMetaLead } from "@/features/landing/components/meta-pixel";
+import { WhatsAppCta } from "@/features/landing/components/whatsapp-cta";
 import { submitDistributorLead } from "@/features/leads/actions";
 import { LEAD_CONSENT_TEXT, LEAD_PRIVACY_HREF } from "@/features/leads/consent";
 import {
@@ -88,6 +90,7 @@ export function DistributorLeadForm() {
     try {
       const res = await submitDistributorLead(input);
       if (res.ok) {
+        trackMetaLead("form_distribuidora");
         setDone(true);
         setValues(EMPTY);
         return;
@@ -102,15 +105,14 @@ export function DistributorLeadForm() {
   }
 
   const waButton = (
-    <a
+    <WhatsAppCta
       href={salesWaLink(WA_MESSAGES.distributor)}
-      target="_blank"
-      rel="noopener noreferrer"
+      contentName="distribuidora_whatsapp"
       className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border border-border px-4 py-3 text-center text-[14px] font-semibold text-text transition-colors hover:border-accent hover:text-accent"
     >
       <MessageCircle size={16} aria-hidden />
       Chamar no WhatsApp
-    </a>
+    </WhatsAppCta>
   );
 
   if (done) {

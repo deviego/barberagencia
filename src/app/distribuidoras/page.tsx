@@ -5,6 +5,7 @@ import { LandingFooter } from "@/features/landing/components/landing-footer";
 import { DistributorLeadForm } from "@/features/landing/components/distributor-lead-form";
 import { Icon } from "@/features/landing/components/icon";
 import { salesWaLink, WA_MESSAGES } from "@/features/landing/content";
+import { WhatsAppCta } from "@/features/landing/components/whatsapp-cta";
 import { DIST_FAQS, DIST_FEATURES, DIST_STEPS } from "@/features/landing/distributor-content";
 import { DISTRIBUTOR_SEO_METADATA } from "@/features/seo/site";
 import { LEAD_PRIVACY_HREF } from "@/features/leads/consent";
@@ -45,15 +46,14 @@ export default function DistribuidorasPage() {
               >
                 Quero cadastrar minha distribuidora
               </a>
-              <a
+              <WhatsAppCta
                 href={salesWaLink(WA_MESSAGES.distributor)}
-                target="_blank"
-                rel="noopener noreferrer"
+                contentName="distribuidoras_hero_whatsapp"
                 className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-[26px] py-[15px] text-[15px] font-semibold text-text transition-colors hover:border-accent hover:text-accent"
               >
                 <Icon name="message-circle" size={16} />
                 Chamar no WhatsApp
-              </a>
+              </WhatsAppCta>
             </div>
           </div>
         </section>

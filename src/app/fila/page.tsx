@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LandingHeader } from "@/features/landing/components/landing-header";
 import { LandingFooter } from "@/features/landing/components/landing-footer";
 import { MetaPixel } from "@/features/landing/components/meta-pixel";
+import { WhatsAppCta } from "@/features/landing/components/whatsapp-cta";
 import { PromoCountdown } from "@/features/landing/components/promo-countdown";
 import { Icon } from "@/features/landing/components/icon";
 import { QueueVisual } from "@/features/landing/components/landing-mocks";
@@ -63,9 +64,9 @@ export default async function FilaPage({
               “Falta muito?” O cliente escaneia o QR na parede, faz o login e entra na fila, ou pega a senha no totem.
               Acompanha a posição pelo celular, e a TV chama a senha com som.
             </p>
-            <a href={waHref} target="_blank" rel="noopener noreferrer" className={CTA}>
+            <WhatsAppCta href={waHref} contentName="fila_hero_whatsapp" className={CTA}>
               Quero a Só Fila por R$ 29,90
-            </a>
+            </WhatsAppCta>
             <p className="m-0 max-w-[520px] text-[13px] text-text-muted">{FILA_ANNUAL_OFFER.condition}</p>
           </div>
         </section>
@@ -98,9 +99,9 @@ export default async function FilaPage({
           <h2 className={H2}>{FILA_ANNUAL_OFFER.title}</h2>
           <p className="m-0 font-display text-[40px] font-black text-accent">{FILA_ANNUAL_OFFER.price}</p>
           <p className="m-0 text-[15px] text-text-2">{FILA_ANNUAL_OFFER.condition}</p>
-          <a href={waHref} target="_blank" rel="noopener noreferrer" className={CTA}>
+          <WhatsAppCta href={waHref} contentName="fila_whatsapp" className={CTA}>
             Chamar no WhatsApp
-          </a>
+          </WhatsAppCta>
         </section>
 
         <section className="mx-auto mt-24 flex max-w-[720px] flex-col items-center gap-5 px-5 text-center sm:px-10">
@@ -108,9 +109,9 @@ export default async function FilaPage({
           <p className="m-0 text-[16px] leading-[1.55] text-text-2">
             Chame no WhatsApp e a gente mostra como a fila funciona.
           </p>
-          <a href={waHref} target="_blank" rel="noopener noreferrer" className={CTA}>
+          <WhatsAppCta href={waHref} contentName="fila_whatsapp" className={CTA}>
             Chamar no WhatsApp
-          </a>
+          </WhatsAppCta>
         </section>
       </main>
 
