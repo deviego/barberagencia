@@ -13,6 +13,7 @@ import { CutMeter } from "@/components/cut-meter";
 import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
 import { AssignCombo } from "@/features/admin/components/assign-combo";
 import { formatBRL, getInitials } from "@/lib/utils";
+import { ClientNotebook } from "@/features/client-notes/components/client-notebook";
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
   if (!rel) return null;
@@ -483,6 +484,9 @@ export function ClientDetail({ clientId }: { clientId: string }) {
           </div>
         )}
       </div>
+
+      {/* Caderno da equipe (#217) */}
+      <ClientNotebook clientId={clientId} />
 
       {/* Histórico */}
       <div className="flex flex-col gap-2">

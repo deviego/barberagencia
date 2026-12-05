@@ -36,6 +36,7 @@ schema-29-combo-services.sql
 schema-30-auth-phone.sql
 schema-31-fixed-plan-debit.sql
 schema-33-rpc-tenant-scope.sql
+schema-34-billing-terms.sql
 schema-35-marketing-leads.sql
 schema-50-queue-totem-checks.sql
 schema-51-quick-queue-settings.sql
@@ -53,6 +54,7 @@ schema-64-quick-queue-identify-tenant-caps.sql
 schema-65-auth-provider-profile-only.sql
 schema-66-cadastro-contato-convite.sql
 schema-67-plano-fixo-frequencia.sql
+schema-68-caderno-cliente.sql
 schema-69-barbeiro-atende-agendamento.sql
 schema-70-booked-ranges-auto-accept.sql
 schema-71-fixed-plan-duration-overlap.sql
