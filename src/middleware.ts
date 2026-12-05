@@ -19,7 +19,7 @@ const PUBLIC_PREFIXES = [
   "/master/login", "/master/auth",
   "/distributor/login", "/distributor/auth",
   "/b",
-  "/design-system", "/termos", "/privacidade", "/convite", "/documentacao", "/distribuidoras",
+  "/design-system", "/termos", "/privacidade", "/convite", "/documentacao", "/distribuidoras", "/fila",
   "/api/master/report", // protegido por token próprio (não exige sessão)
 ];
 /** robots/sitemap/llms.txt: servidos direto (antes iam para /client/login). */
@@ -78,7 +78,7 @@ export async function middleware(request: NextRequest) {
   // Também captura o cookie de afiliado (?ref=CODE) para atribuição de indicação.
   // A landing é da marca Barber Agência: sempre a cor neutra (dourado), nunca a da barbearia do
   // cookie bb_tenant ou da sessão. O root layout lê este header.
-  if (path === "/") {
+  if (path === "/" || path === "/fila") {
     const landingHeaders = new Headers(request.headers);
     landingHeaders.set(NEUTRAL_BRAND_HEADER, "1");
     return applyRefCookie(request, NextResponse.next({ request: { headers: landingHeaders } }));

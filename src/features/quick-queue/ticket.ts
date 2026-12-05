@@ -11,7 +11,7 @@ import { pickDeviceTicket, type QuickQueueSnapshot, type QuickQueueTicketRow } f
  */
 
 type Admin = ReturnType<typeof createSupabaseAdminClient>;
-const TICKET_COLS = "id, ticket_number, status, called_at, left_by_client";
+const TICKET_COLS = "id, ticket_number, status, called_at, left_by_client, barbers(name)";
 type TicketRowWithId = QuickQueueTicketRow & { id: string };
 
 /** Dia de hoje em America/Sao_Paulo (mesma regra do banco para queue_entries.day). */
