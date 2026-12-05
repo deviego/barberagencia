@@ -3,6 +3,7 @@ import Image from "next/image";
 import { LandingHeader } from "@/features/landing/components/landing-header";
 import { LandingFooter } from "@/features/landing/components/landing-footer";
 import { LandingJsonLd } from "@/features/seo/landing-json-ld";
+import { MetaPixel } from "@/features/landing/components/meta-pixel";
 import { LANDING_SEO_METADATA } from "@/features/seo/site";
 import { DeviceShowcase } from "@/features/landing/components/device-showcase";
 import { Faq } from "@/features/landing/components/faq";
@@ -42,6 +43,7 @@ const delay = (i: number) => ({ ["--d" as string]: i });
 export default function LandingPage() {
   return (
     <div id="landing" className="min-h-screen overflow-x-clip bg-bg text-text" style={{ fontFamily: "var(--bb-font-ui)" }}>
+      <MetaPixel />
       <LandingMotion rootId="landing" />
       <LandingHeader />
       <LandingJsonLd />
