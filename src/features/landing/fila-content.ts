@@ -21,6 +21,9 @@ export const FILA_ANNUAL_OFFER: FilaAnnualOffer = {
   condition: "No plano anual. Fila com QR, totem e painel na TV. Sem adesão e sem custo de setup.",
 };
 
+/** Fim da promoção Só Fila (BRT). Usado no timer da seção #planos e na /fila. */
+export const FILA_PROMO_ENDS_AT = "2026-12-31T23:59:59-03:00";
+
 export const FILA_PAGE_STEPS: { icon: string; title: string; desc: string }[] = [
   {
     icon: "qr-code",
