@@ -106,6 +106,11 @@ export function FilaView({
             <Ticket size={14} /> Sua senha
           </div>
           <div className="font-display text-[64px] font-black leading-none text-accent">#{ticket.ticket}</div>
+          {ticket.barberName && (
+            <div className="flex items-center gap-1.5 text-body font-semibold text-text">
+              <Scissors size={14} /> {ticket.barberName}
+            </div>
+          )}
           <div className="text-caption text-text-2">
             {ticket.status === "IN_SERVICE" ? "É a sua vez! 💈" : "Aguarde ser chamado"}
           </div>

@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { BARBER_AVAILABILITY_MESSAGES } from "@/features/admin/barber-availability-types";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { notifyPlanRequested, notifyAppointmentRequested, notifyAppointmentConfirmed, notifyAppointmentCancelled, notifyServiceAdded } from "@/server/notifications/notify";
@@ -43,6 +44,16 @@ export async function requestAppointment(input: RequestAppointmentInput) {
   const quota = await checkLimit("appointments.monthly");
   if (!quota.allowed)
     return { ok: false as const, error: "A agenda da barbearia atingiu o limite do mês. Tente novamente mais tarde." };
+
+  // #262: só barbeiro ativo que atende agendamento (mesma função da regra de acesso do banco).
+  if (barberId) {
+    const { data: accepts, error: accErr } = await supabase.rpc("barber_accepts", {
+      p_barber_id: barberId,
+      p_tenant_id: client.tenant_id,
+      p_kind: "booking",
+    });
+    if (accErr || accepts !== true) return { ok: false as const, error: BARBER_AVAILABILITY_MESSAGES.bookingOff };
+  }
 
   const firstServiceIdx = items.findIndex((i) => i.kind === "service");
   const primaryServiceRef = firstServiceIdx >= 0 ? items[firstServiceIdx].refId ?? null : null;

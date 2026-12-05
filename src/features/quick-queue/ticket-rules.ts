@@ -8,6 +8,8 @@ export type QuickQueueTicketRow = {
   status: "WAITING" | "IN_SERVICE" | "DONE" | "LEFT";
   called_at: string | null;
   left_by_client: boolean | null;
+  /** Barbeiro atribuído (#208): só o nome, para mostrar o primeiro nome. */
+  barbers?: { name: string | null } | { name: string | null }[] | null;
 };
 
 /** Retrato da fila da barbearia hoje: só números de senha. */
@@ -41,7 +43,13 @@ export function quickQueueTicketState(row: QuickQueueTicketRow, ahead: number): 
   }
 }
 
-/** Monta a resposta da tela. Só números e estado: nada de cliente, serviço ou id. */
+/** Só o primeiro nome do barbeiro (#208). Igual a queue/barber-name.ts; aqui sem importar a fila do admin. */
+function barberFirstName(name: unknown): string | null {
+  const first = typeof name === "string" ? name.trim().split(/\s+/)[0] : "";
+  return first || null;
+}
+
+/** Monta a resposta da tela. Números, estado e o primeiro nome do barbeiro: nada de cliente, serviço ou id. */
 export function quickQueueMyTicket(row: QuickQueueTicketRow, snap: QuickQueueSnapshot): QuickQueueMyTicket {
   const waitingNotCalled = row.status === "WAITING" && !row.called_at;
   const ahead = waitingNotCalled ? snap.waiting.filter((n) => n < row.ticket_number).length : 0;
@@ -50,5 +58,6 @@ export function quickQueueMyTicket(row: QuickQueueTicketRow, snap: QuickQueueSna
     state: quickQueueTicketState(row, ahead),
     nowServing: snap.nowServing,
     ahead,
+    barber: barberFirstName((Array.isArray(row.barbers) ? row.barbers[0] : row.barbers)?.name),
   };
 }

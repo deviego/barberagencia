@@ -291,7 +291,7 @@ export default function LandingPage() {
                     sem bagunça no balcão
                   </h2>
                   <p className="m-0 text-[16px] leading-[1.55] text-text-2">
-                    Para quem atende por ordem de chegada: o cliente entra na fila sozinho, pega a senha como no banco e
+                    Para quem atende por ordem de chegada: o cliente entra pelo QR na parede, com login, ou pega a senha no totem, como no banco, e
                     acompanha a vez dele, sem ficar perguntando no balcão.
                   </p>
                 </div>
