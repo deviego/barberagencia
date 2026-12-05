@@ -1,11 +1,12 @@
 -- schema-71: plano fixo respeita duração do serviço ao achar horário livre.
--- Re-executável. Depende de schema-70 (booked_ranges) e das funções em schema-33.
+-- Re-executável. Depende de schema-70 (booked_ranges) e schema-67 (frequência / âncora).
 --
 -- Antes: add_fixed_makeup / ensure_fixed_reservations só olhavam start_at = v_start.
 -- Agora: o slot fixo só é usado se [v_start, v_start + duração do serviço) não cruzar
 -- nenhum agendamento ativo do barbeiro (mesma regra da agenda modular).
+-- A cadência a cada N semanas (fixed_every_weeks + âncora) vem da schema-67 e é preservada.
 --
--- Rollback: reaplicar add_fixed_makeup e ensure_fixed_reservations da schema-33.
+-- Rollback: reaplicar ensure_fixed_reservations e add_fixed_makeup da schema-67.
 
 -- Helper: barbeiro ocupado no intervalo [p_start, p_start + p_need_min)
 create or replace function public.barber_interval_busy(
@@ -39,6 +40,7 @@ returns timestamptz language plpgsql security definer set search_path = public a
 declare
   v_sub record; v_svc record; v_local timestamp; v_start timestamptz; v_appt uuid; v_guard int := 0;
   v_need int := 30;
+  v_step interval;
 begin
   if not public.is_admin_of_client(p_client_id) then raise exception 'forbidden'; end if;
   select s.*, c.booking_mode as plan_mode into v_sub
@@ -49,24 +51,24 @@ begin
   select name, price_brl, duration_min into v_svc from public.services where id = v_sub.fixed_service_id;
   v_need := greatest(coalesce(v_svc.duration_min, 30), 1);
 
+  -- começa após a última reserva futura (ou próxima ocorrência) e acha o 1º slot livre
   select max(start_at) into v_start from public.appointments
    where client_id = p_client_id and combo_plan_id = v_sub.combo_plan_id
      and consumed_from_plan = true and start_at > now() and status <> 'CANCELLED';
+  -- #214: a reposição cai no próximo horário da cadência (a cada N semanas).
+  v_step := make_interval(days => 7 * greatest(1, coalesce(v_sub.fixed_every_weeks, 1)));
   if v_start is null then
-    v_local := timezone('America/Sao_Paulo', now());
-    v_local := date_trunc('day', v_local)
-             + (((v_sub.fixed_weekday - extract(dow from v_local)::int) + 7) % 7) * interval '1 day'
-             + v_sub.fixed_start_min * interval '1 minute';
-    if timezone('America/Sao_Paulo', v_local) <= now() then v_local := v_local + interval '7 days'; end if;
+    v_local := public._fixed_first_local(v_sub.fixed_weekday, v_sub.fixed_start_min,
+                                         v_sub.fixed_every_weeks, v_sub.fixed_anchor_date);
   else
-    v_local := timezone('America/Sao_Paulo', v_start) + interval '7 days';
+    v_local := timezone('America/Sao_Paulo', v_start) + v_step;
   end if;
 
   loop
     v_guard := v_guard + 1; exit when v_guard > 60;
     v_start := timezone('America/Sao_Paulo', v_local);
     if public.barber_interval_busy(v_sub.fixed_barber_id, v_start, v_need) then
-      v_local := v_local + interval '7 days'; continue;
+      v_local := v_local + v_step; continue;
     end if;
     insert into public.appointments
       (tenant_id, client_id, barber_id, service_id, combo_plan_id, start_at, status, consumed_from_plan)
@@ -97,6 +99,7 @@ declare
   v_appt uuid;
   v_guard int := 0;
   v_need int := 30;
+  v_step interval;
 begin
   if not (public.owns_client(p_client_id) or public.is_admin_of_client(p_client_id)) then
     raise exception 'forbidden';
@@ -119,13 +122,10 @@ begin
   select name, price_brl, duration_min into v_svc from public.services where id = v_sub.fixed_service_id;
   v_need := greatest(coalesce(v_svc.duration_min, 30), 1);
 
-  v_now_local := timezone('America/Sao_Paulo', now());
-  v_local := date_trunc('day', v_now_local)
-             + (((v_sub.fixed_weekday - extract(dow from v_now_local)::int) + 7) % 7) * interval '1 day'
-             + v_sub.fixed_start_min * interval '1 minute';
-  if timezone('America/Sao_Paulo', v_local) <= now() then
-    v_local := v_local + interval '7 days';
-  end if;
+  -- #214: primeira ocorrência futura na cadência (a cada N semanas a partir da data-âncora).
+  v_step := make_interval(days => 7 * greatest(1, coalesce(v_sub.fixed_every_weeks, 1)));
+  v_local := public._fixed_first_local(v_sub.fixed_weekday, v_sub.fixed_start_min,
+                                       v_sub.fixed_every_weeks, v_sub.fixed_anchor_date);
 
   loop
     select count(*) into v_have
@@ -142,12 +142,12 @@ begin
     if exists (select 1 from public.appointments
                 where client_id = p_client_id and combo_plan_id = v_sub.combo_plan_id
                   and start_at = v_start and (status <> 'CANCELLED' or plan_debited)) then
-      v_local := v_local + interval '7 days';
+      v_local := v_local + v_step;
       continue;
     end if;
     -- Barbeiro ocupado em qualquer parte do intervalo do serviço? pula a semana.
     if public.barber_interval_busy(v_sub.fixed_barber_id, v_start, v_need) then
-      v_local := v_local + interval '7 days';
+      v_local := v_local + v_step;
       continue;
     end if;
 
@@ -163,7 +163,7 @@ begin
       (v_appt, v_sub.tenant_id, 'service', v_sub.fixed_service_id, coalesce(v_svc.name,'Corte'),
        coalesce(v_svc.price_brl,0), 1, true, coalesce(v_svc.duration_min,30), false);
 
-    v_local := v_local + interval '7 days';
+    v_local := v_local + v_step;
   end loop;
 
   update public.client_subscriptions
