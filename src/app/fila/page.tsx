@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { LandingHeader } from "@/features/landing/components/landing-header";
 import { LandingFooter } from "@/features/landing/components/landing-footer";
+import { MetaPixel } from "@/features/landing/components/meta-pixel";
+import { PromoCountdown } from "@/features/landing/components/promo-countdown";
 import { Icon } from "@/features/landing/components/icon";
 import { QueueVisual } from "@/features/landing/components/landing-mocks";
 import { salesWaLink } from "@/features/landing/content";
-import { FILA_ANNUAL_OFFER, FILA_PAGE_STEPS, filaWaMessage } from "@/features/landing/fila-content";
+import { FILA_ANNUAL_OFFER, FILA_PAGE_STEPS, FILA_PROMO_ENDS_AT, filaWaMessage } from "@/features/landing/fila-content";
 import "@/features/landing/landing-v2.css";
 
-const TITLE = "Fila com senha para barbearia — Barber Agência";
+const TITLE = "Só Fila por R$ 29,90/mês — fila com senha para barbearia | Barber Agência";
 const DESCRIPTION =
-  "Fila por ordem de chegada: QR na parede com login, totem no balcão, posição no celular e painel na TV com som. Nos planos Essencial e Advance.";
+  "Promoção Só Fila: R$ 29,90/mês no plano anual. Fila por ordem de chegada com QR, totem, posição no celular e painel na TV com som.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -23,7 +25,7 @@ const OVERLINE = "text-[12px] font-semibold uppercase tracking-[0.12em] text-acc
 const CTA =
   "inline-flex min-h-[48px] w-full items-center justify-center rounded-md bg-accent px-[26px] py-[15px] text-center text-[15px] font-bold text-text-inverse shadow-lg transition-colors hover:bg-accent-hover sm:w-auto";
 
-/** Página de campanha da fila. Sem pixel e sem analytics. */
+/** Página de campanha da fila (Meta ads). Pixel + oferta R$ 29,90. */
 export default async function FilaPage({
   searchParams,
 }: {
@@ -34,6 +36,7 @@ export default async function FilaPage({
 
   return (
     <div className="min-h-screen overflow-x-clip bg-bg text-text" style={{ fontFamily: "var(--bb-font-ui)" }}>
+      <MetaPixel />
       <LandingHeader anchorBase="/" ctaMessage={message} />
 
       <main>
@@ -43,7 +46,16 @@ export default async function FilaPage({
             style={{ background: "radial-gradient(ellipse 55% 45% at 50% -5%, var(--bb-accent-wash), transparent 70%)" }}
           />
           <div className="relative mx-auto flex max-w-[900px] flex-col items-center gap-6 text-center">
-            <span className={OVERLINE}>Para quem atende por ordem de chegada</span>
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-pill border border-border bg-surface px-4 py-1.5 text-[13px] text-text-2">
+              <strong className="font-bold text-accent">Só Fila</strong>
+              <span aria-hidden>·</span>
+              <span>
+                {FILA_ANNUAL_OFFER.price} <span className="text-text-muted">no anual</span>
+              </span>
+            </div>
+            <div className="w-full max-w-[360px]">
+              <PromoCountdown endsAt={FILA_PROMO_ENDS_AT} />
+            </div>
             <h1 className="m-0 font-display text-[44px] font-black uppercase leading-[0.95] sm:text-[72px]">
               Fila com senha, <span className="text-accent">igual banco.</span>
             </h1>
@@ -52,11 +64,9 @@ export default async function FilaPage({
               Acompanha a posição pelo celular, e a TV chama a senha com som.
             </p>
             <a href={waHref} target="_blank" rel="noopener noreferrer" className={CTA}>
-              Chamar no WhatsApp
+              Quero a Só Fila por R$ 29,90
             </a>
-            <p className="m-0 text-[13px] text-text-muted">
-              A fila faz parte dos planos Essencial e Advance. A nossa equipe ativa na sua barbearia.
-            </p>
+            <p className="m-0 max-w-[520px] text-[13px] text-text-muted">{FILA_ANNUAL_OFFER.condition}</p>
           </div>
         </section>
 
@@ -83,13 +93,15 @@ export default async function FilaPage({
           <p className="m-0 text-center text-[12px] text-text-muted">Telas ilustrativas com dados fictícios.</p>
         </section>
 
-        {FILA_ANNUAL_OFFER && (
-          <section className="mx-auto mt-24 flex max-w-[720px] flex-col items-center gap-4 px-5 text-center sm:px-10">
-            <h2 className={H2}>{FILA_ANNUAL_OFFER.title}</h2>
-            <p className="m-0 font-display text-[40px] font-black text-accent">{FILA_ANNUAL_OFFER.price}</p>
-            <p className="m-0 text-[15px] text-text-2">{FILA_ANNUAL_OFFER.condition}</p>
-          </section>
-        )}
+        <section className="mx-auto mt-24 flex max-w-[720px] flex-col items-center gap-4 px-5 text-center sm:px-10">
+          <span className={OVERLINE}>Oferta</span>
+          <h2 className={H2}>{FILA_ANNUAL_OFFER.title}</h2>
+          <p className="m-0 font-display text-[40px] font-black text-accent">{FILA_ANNUAL_OFFER.price}</p>
+          <p className="m-0 text-[15px] text-text-2">{FILA_ANNUAL_OFFER.condition}</p>
+          <a href={waHref} target="_blank" rel="noopener noreferrer" className={CTA}>
+            Chamar no WhatsApp
+          </a>
+        </section>
 
         <section className="mx-auto mt-24 flex max-w-[720px] flex-col items-center gap-5 px-5 text-center sm:px-10">
           <h2 className={H2}>Quer ver na sua barbearia?</h2>

@@ -526,3 +526,11 @@ export async function getTodayAppointments() {
     .order("start_at", { ascending: true });
   return data ?? [];
 }
+
+/** Aceite automático das solicitações (tenant_settings). */
+export async function getAutoAcceptAppointments() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("tenant_settings").select("auto_accept_appointments").maybeSingle();
+  return !!data?.auto_accept_appointments;
+}
+

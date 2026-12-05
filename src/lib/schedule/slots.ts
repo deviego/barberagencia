@@ -3,6 +3,10 @@
  * Regra de negócio: os slots vão do início até o FECHAMENTO inclusive
  * (`t <= endMin`), permitindo que o serviço passe do fim do expediente —
  * quem decide atender é a barbearia. Passo padrão de 30 min.
+ *
+ * Ocupação: janelas [start, end) de bloqueios/folgas e de agendamentos
+ * (duração do serviço). Um horário só aparece se o intervalo
+ * [t, t + needMin) não cruza nenhuma janela ocupada.
  */
 
 export interface SlotWindow {
@@ -17,7 +21,12 @@ export const hhmmToMin = (t: string) => {
   return (h || 0) * 60 + (m || 0);
 };
 
-/** True se `t` (min) cai dentro de alguma janela bloqueada. */
+/** True se o intervalo [start, end) cruza alguma janela bloqueada. */
+export function rangeOverlaps(startMin: number, endMin: number, blocked: SlotWindow[]) {
+  return blocked.some((b) => startMin < b.endMin && endMin > b.startMin);
+}
+
+/** True se o instante `t` cai dentro de alguma janela bloqueada. */
 function inBlocked(t: number, blocked: SlotWindow[]) {
   return blocked.some((b) => t >= b.startMin && t < b.endMin);
 }
@@ -37,31 +46,49 @@ export function blocksToWindows(rows: { starts_at: string; ends_at: string }[], 
  * Gera os horários (HH:MM) de um dia a partir das janelas de trabalho.
  * - `windows`: janelas do barbeiro naquele weekday (1 ou 2 = manhã/tarde com intervalo).
  * - `stepMin`: espaçamento entre horários (default 30).
+ * - `needMin`: duração do serviço que se quer encaixar (default = stepMin).
  * - `isToday`/`nowMin`: descarta horários já passados hoje.
- * - `blocked`: janelas bloqueadas (folgas/travas) daquele dia, em minutos.
+ * - `blocked`: janelas ocupadas (folgas + agendamentos com duração), em minutos.
  */
 export function buildDaySlots({
   windows,
   stepMin = 30,
+  needMin,
   isToday = false,
   nowMin = 0,
   blocked = [],
 }: {
   windows: SlotWindow[];
   stepMin?: number;
+  needMin?: number;
   isToday?: boolean;
   nowMin?: number;
   blocked?: SlotWindow[];
 }): string[] {
   const step = stepMin > 0 ? stepMin : 30;
+  const need = needMin && needMin > 0 ? needMin : step;
   const seen = new Set<number>();
   for (const w of windows) {
     if (w.endMin <= w.startMin) continue;
     for (let t = w.startMin; t <= w.endMin; t += step) {
       if (isToday && t <= nowMin) continue;
       if (inBlocked(t, blocked)) continue;
+      if (rangeOverlaps(t, t + need, blocked)) continue;
       seen.add(t);
     }
   }
   return [...seen].sort((a, b) => a - b).map(minToHHMM);
+}
+
+/** True se [startAt, startAt+needMin) cruza algum bloqueio/agendamento do dia. */
+export function slotConflicts(
+  startAt: Date,
+  needMin: number,
+  blocked: SlotWindow[],
+  day: Date = startAt
+): boolean {
+  const dayStartMs = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const startMin = Math.floor((startAt.getTime() - dayStartMs) / 60000);
+  const need = needMin > 0 ? needMin : 30;
+  return rangeOverlaps(startMin, startMin + need, blocked);
 }

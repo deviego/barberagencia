@@ -32,7 +32,8 @@ import {
   notifyServiceAdded,
   notifyInvite,
 } from "@/server/notifications/notify";
-import { checkFeature, checkLimit, guardNewSubscriber } from "@/lib/plan/effective";
+import { checkFeature, checkLimit, guardNewSubscriber } from "@/lib/plan/effective"
+import { assertSlotFree } from "@/lib/schedule/occupancy";
 
 async function setStatus(
   id: string,
@@ -739,12 +740,14 @@ export async function createAppointmentAdmin(input: {
   const user = await getSessionUser();
   if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
 
+  let needMin = 30;
+  if (!input.usePlan && input.serviceId) {
+    const { data: svcDur } = await supabase.from("services").select("duration_min").eq("id", input.serviceId).maybeSingle();
+    if (svcDur?.duration_min) needMin = Number(svcDur.duration_min);
+  }
   if (input.barberId) {
-    const from = new Date(input.startAt).toISOString();
-    const to = new Date(new Date(input.startAt).getTime() + 1000).toISOString();
-    const { data: blocks } = await supabase.rpc("blocked_ranges", { p_barber_id: input.barberId, p_from: from, p_to: to });
-    if (Array.isArray(blocks) && blocks.length > 0)
-      return { ok: false as const, error: "Agenda travada neste horário — a barbearia está fechada ou o barbeiro está indisponível. Escolha outro horário." };
+    const fit = await assertSlotFree(supabase, input.barberId, input.startAt, needMin);
+    if (!fit.ok) return { ok: false as const, error: fit.error };
   }
 
   const { data, error } = await supabase
@@ -1254,4 +1257,22 @@ export async function adminCancelAppointment(id: string) {
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
   return { ok: !error, error: error?.message };
+}
+
+/** Liga/desliga o aceite automático das solicitações de agendamento. */
+export async function setAutoAcceptAppointments(enabled: boolean) {
+  const supabase = await createSupabaseServerClient();
+  const user = await getSessionUser();
+  if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
+  const { error } = await supabase.from("tenant_settings").upsert(
+    {
+      tenant_id: user.tenantId,
+      auto_accept_appointments: !!enabled,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "tenant_id" }
+  );
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath("/admin/solicitacoes");
+  return { ok: true as const };
 }
