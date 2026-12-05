@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { salesWaLink, WA_MESSAGES } from "@/features/landing/content";
+import { trackMetaLead } from "@/features/landing/components/meta-pixel";
 import { maskPhoneBR } from "@/lib/masks";
 
 const inputCls =
@@ -15,6 +16,7 @@ export function ContactForm() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    trackMetaLead("form_demonstracao");
     const link = salesWaLink(WA_MESSAGES.demo({ name, phone, email }));
     window.open(link, "_blank", "noopener,noreferrer");
   }

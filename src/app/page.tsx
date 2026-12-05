@@ -4,6 +4,7 @@ import { LandingHeader } from "@/features/landing/components/landing-header";
 import { LandingFooter } from "@/features/landing/components/landing-footer";
 import { LandingJsonLd } from "@/features/seo/landing-json-ld";
 import { MetaPixel } from "@/features/landing/components/meta-pixel";
+import { WhatsAppCta } from "@/features/landing/components/whatsapp-cta";
 import { PromoCountdown } from "@/features/landing/components/promo-countdown";
 import { LANDING_SEO_METADATA } from "@/features/seo/site";
 import { DeviceShowcase } from "@/features/landing/components/device-showcase";
@@ -76,23 +77,21 @@ export default function LandingPage() {
               baixar aplicativo; você acompanha tudo em tempo real.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
-              <a
+              <WhatsAppCta
                 href={salesWaLink(WA_MESSAGES.start)}
-                target="_blank"
-                rel="noopener noreferrer"
+                contentName="hero_comecar"
                 className="rounded-pill bg-accent px-[30px] py-[15px] text-[15px] font-bold text-text-inverse shadow-lg transition-colors hover:bg-accent-hover"
               >
                 Começar agora
-              </a>
-              <a
+              </WhatsAppCta>
+              <WhatsAppCta
                 href={salesWaLink(WA_MESSAGES.start)}
-                target="_blank"
-                rel="noopener noreferrer"
+                contentName="hero_especialista"
                 className="inline-flex items-center gap-2 rounded-pill border border-border px-[26px] py-[15px] text-[15px] font-semibold text-text transition-colors hover:border-accent hover:text-accent"
               >
                 <Icon name="phone" size={16} />
                 Falar com um especialista
-              </a>
+              </WhatsAppCta>
             </div>
             <div className="flex flex-wrap justify-center gap-x-7 gap-y-2 text-[13px] text-text-muted">
               {["Sem custo de migração", "Sem custo de adesão e setup", "Barbearia montada em 1 dia"].map((t) => (
@@ -491,10 +490,9 @@ export default function LandingPage() {
                     </div>
                   ))}
                 </div>
-                <a
+                <WhatsAppCta
                   href={salesWaLink(WA_MESSAGES.start)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  contentName="planos_comecar"
                   className="rounded-pill py-3.5 text-center text-[14px] font-bold transition-opacity hover:opacity-90"
                   style={{
                     border: pl.highlight ? "none" : "1px solid var(--bb-accent)",
@@ -503,7 +501,7 @@ export default function LandingPage() {
                   }}
                 >
                   Começar agora
-                </a>
+                </WhatsAppCta>
               </div>
             ))}
           </div>
@@ -568,14 +566,13 @@ export default function LandingPage() {
                 R$ 89,90 nos 2 primeiros meses.
               </p>
               <div className="mt-1.5 flex flex-wrap justify-center gap-3">
-                <a
+                <WhatsAppCta
                   href={salesWaLink(WA_MESSAGES.start)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  contentName="footer_comecar"
                   className="rounded-pill bg-accent px-[30px] py-[15px] text-[15px] font-bold text-text-inverse transition-colors hover:bg-accent-hover"
                 >
                   Começar agora
-                </a>
+                </WhatsAppCta>
               </div>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DISTRIBUTOR_NAV_LINK, NAV_LINKS, salesWaLink, WA_MESSAGES } from "@/features/landing/content";
+import { WhatsAppCta } from "@/features/landing/components/whatsapp-cta";
 
 type Props = {
   /** Prefixo das âncoras da home ("/" fora da home, para "#planos" virar "/#planos"). */
@@ -86,14 +87,13 @@ export function LandingHeader({ anchorBase = "", ctaMessage = WA_MESSAGES.start 
           {/* Ações (nunca cortadas) */}
           <div className="flex shrink-0 items-center gap-2.5">
             <ThemeToggle />
-            <a
+            <WhatsAppCta
               href={salesWaLink(ctaMessage)}
-              target="_blank"
-              rel="noopener noreferrer"
+              contentName="header_comecar"
               className="hidden whitespace-nowrap rounded-pill bg-accent px-[18px] py-2 text-[14px] font-bold text-text-inverse transition-colors hover:bg-accent-hover min-[1181px]:inline-flex"
             >
               Começar agora
-            </a>
+            </WhatsAppCta>
             {/* Hambúrguer (abaixo de 1180px) */}
             <button
               type="button"
@@ -121,14 +121,13 @@ export function LandingHeader({ anchorBase = "", ctaMessage = WA_MESSAGES.start 
                 </a>
               ))}
               <div className="mt-2 flex flex-col gap-2">
-                <a
+                <WhatsAppCta
                   href={salesWaLink(ctaMessage)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  contentName="header_mobile_comecar"
                   className="rounded-md bg-accent px-3 py-2.5 text-center text-[15px] font-bold text-text-inverse"
                 >
                   Começar agora
-                </a>
+                </WhatsAppCta>
               </div>
             </nav>
           </div>
