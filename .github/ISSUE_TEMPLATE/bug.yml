@@ -1,0 +1,30 @@
+name: Bug
+description: Something is broken
+title: "[Bug] "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, value: "1. \n2. \n3. " }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Expected }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: Actual (with screenshot/GIF/log) }
+    validations: { required: true }
+  - type: dropdown
+    id: persona
+    attributes: { label: Persona, options: ["dono/admin", "barbeiro", "cliente final", "master", "rede", "distribuidor"] }
+  - type: dropdown
+    id: plan
+    attributes: { label: Plan, options: ["Personal", "Essencial", "Advance", "n/a"] }
+  - type: input
+    id: tenant
+    attributes: { label: Tenant (slug), description: "Use a test shop slug. Never paste client names, phones or CPF." }
+  - type: dropdown
+    id: severity
+    attributes: { label: Severity, options: ["p0 — down / data leak / can't charge", "p1 — core flow broken", "p2 — workaround exists", "p3 — cosmetic"] }
+    validations: { required: true }

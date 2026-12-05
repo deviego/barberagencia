@@ -1,0 +1,26 @@
+name: Epic
+description: A product outcome a barbershop owner would notice (created by the Product Manager)
+title: "[Epic] "
+labels: ["type:epic"]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Problem, description: "What hurts today, for whom (dono / barbeiro / cliente final / master / rede / distribuidor)?" }
+    validations: { required: true }
+  - type: textarea
+    id: goal
+    attributes: { label: Goal, description: What changes for the user when this is done. }
+    validations: { required: true }
+  - type: input
+    id: metric
+    attributes: { label: Success metric, description: "Numerator / denominator / period. e.g. % of new shops with a booking in 7 days" }
+    validations: { required: true }
+  - type: textarea
+    id: stories
+    attributes: { label: Stories, description: "Task list filled in by the PO", value: "- [ ] #" }
+  - type: textarea
+    id: out
+    attributes: { label: Out of scope }
+  - type: dropdown
+    id: size
+    attributes: { label: Size, options: ["S", "M", "L"] }

@@ -1,0 +1,26 @@
+name: Task
+description: Technical task under a story, or a spike (created by the Tech Lead)
+title: "[Task] "
+labels: ["type:task"]
+body:
+  - type: input
+    id: story
+    attributes: { label: Parent story, placeholder: "#123" }
+    validations: { required: true }
+  - type: dropdown
+    id: role
+    attributes: { label: Owner role, options: ["frontend", "backend", "specialist", "security", "qa"] }
+    validations: { required: true }
+  - type: textarea
+    id: approach
+    attributes: { label: Approach, description: What to do and why this way. }
+    validations: { required: true }
+  - type: textarea
+    id: files
+    attributes: { label: Files / modules, placeholder: "src/features/<feature>/actions.ts ..." }
+  - type: dropdown
+    id: migration
+    attributes: { label: Needs a Supabase migration (schema-NN-*.sql)?, options: ["No", "Yes — RLS included"] }
+  - type: textarea
+    id: risk
+    attributes: { label: Risks and test hint }

@@ -1,0 +1,39 @@
+name: Story
+description: A user story with acceptance criteria (created by the Product Owner)
+title: "[Story] "
+labels: ["type:story"]
+body:
+  - type: input
+    id: epic
+    attributes: { label: Epic, placeholder: "#123" }
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      value: |
+        **As a** <dono | barbeiro | cliente final | master | rede | distribuidor>
+        **I want** ...
+        **So that** ...
+    validations: { required: true }
+  - type: textarea
+    id: ac
+    attributes:
+      label: Acceptance criteria
+      description: Given/When/Then — include error, empty and permission cases.
+      value: |
+        - [ ] **Given** ... **When** ... **Then** ...
+    validations: { required: true }
+  - type: checkboxes
+    id: plans
+    attributes:
+      label: Plan gating
+      options:
+        - label: Personal
+        - label: Essencial
+        - label: Advance
+  - type: textarea
+    id: copy
+    attributes: { label: Copy (pt-BR) and design, description: Labels, messages, WhatsApp text, screenshots or links. }
+  - type: textarea
+    id: out
+    attributes: { label: Out of scope }
