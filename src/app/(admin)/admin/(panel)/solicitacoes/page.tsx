@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { RequestCard, type RequestRow } from "@/features/admin/components/request-card";
 import { PlanRequestCard, type PlanRequestRow } from "@/features/admin/components/plan-request-card";
 import { ReservationCard, type ReservationRow } from "@/features/admin/components/reservation-card";
-import { listRequests, getRecentCancellations, getPlanRequests, getProductReservations, getBarbers, getServices } from "@/features/admin/data";
+import { listRequests, getRecentCancellations, getPlanRequests, getProductReservations, getBarbers, getServices, getAutoAcceptAppointments } from "@/features/admin/data";
+import { AutoAcceptToggle } from "@/features/admin/components/auto-accept-toggle";
 import { getCurrentTenant } from "@/lib/tenant/resolve";
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
@@ -13,7 +14,7 @@ function one<T>(rel: T | T[] | null | undefined): T | null {
 }
 
 export default async function SolicitacoesPage() {
-  const [requests, planRequests, reservations, cancellations, tenant, barbers, services] = await Promise.all([
+  const [requests, planRequests, reservations, cancellations, tenant, barbers, services, autoAccept] = await Promise.all([
     listRequests() as unknown as Promise<RequestRow[]>,
     getPlanRequests() as unknown as Promise<PlanRequestRow[]>,
     getProductReservations() as unknown as Promise<ReservationRow[]>,
@@ -21,6 +22,7 @@ export default async function SolicitacoesPage() {
     getCurrentTenant(),
     getBarbers(),
     getServices(),
+    getAutoAcceptAppointments(),
   ]);
   const activeBarbers = (barbers as { id: string; name: string; active?: boolean }[]).filter((b) => b.active !== false);
   const activeServices = (services as { id: string; name: string; active?: boolean }[]).filter((s) => s.active !== false);
@@ -41,6 +43,8 @@ export default async function SolicitacoesPage() {
           Confirme em até 10 minutos ou libere o horário. Sem resposta, o horário é liberado.
         </p>
       </div>
+
+      <AutoAcceptToggle enabled={autoAccept} />
 
       {requests.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-surface p-10 text-center text-text-muted">

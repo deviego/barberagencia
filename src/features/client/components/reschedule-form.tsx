@@ -21,6 +21,7 @@ export function RescheduleForm({
   currentStartAt,
   workingHours,
   stepMin = 30,
+  durationMin = 30,
 }: {
   appointmentId: string;
   barberId: string | null;
@@ -29,13 +30,14 @@ export function RescheduleForm({
   currentStartAt: string;
   workingHours: WorkingHour[];
   stepMin?: number;
+  /** Duração do serviço atual (min) — libera só horários que cabem. */
+  durationMin?: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [dayIdx, setDayIdx] = useState(0);
   const [time, setTime] = useState<string | null>(null);
-  const [booked, setBooked] = useState<number[]>([]);
   const [blocked, setBlocked] = useState<SlotWindow[]>([]);
 
   const days = useMemo(() => {
@@ -56,48 +58,49 @@ export function RescheduleForm({
     const windows = workingHours
       .filter((x) => x.barber_id === barberId && x.weekday === wd)
       .map((w) => ({ startMin: w.start_min, endMin: w.end_min }));
-    return buildDaySlots({ windows, stepMin, isToday, nowMin: now.getHours() * 60 + now.getMinutes(), blocked });
-  }, [days, dayIdx, barberId, workingHours, stepMin, blocked]);
+    return buildDaySlots({
+      windows,
+      stepMin,
+      needMin: durationMin,
+      isToday,
+      nowMin: now.getHours() * 60 + now.getMinutes(),
+      blocked,
+    });
+  }, [days, dayIdx, barberId, workingHours, stepMin, durationMin, blocked]);
 
-  // Horários já ocupados do barbeiro no dia selecionado (exceto o próprio agendamento).
+  // Folgas + agendamentos (com duração), exceto o próprio horário que está sendo remarcado.
   useEffect(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) {
-      setBooked([]);
+      setBlocked([]);
       return;
     }
     const from = new Date(day);
     from.setHours(0, 0, 0, 0);
     const to = new Date(from);
     to.setDate(to.getDate() + 1);
-    const ownTime = new Date(currentStartAt).getTime();
     const supabase = createSupabaseBrowserClient();
     let alive = true;
-    supabase
-      .rpc("booked_starts", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() })
-      .then(({ data }) => {
-        if (!alive) return;
-        const times = ((data as string[]) ?? [])
-          .map((s) => new Date(s).getTime())
-          .filter((t) => t !== ownTime);
-        setBooked(times);
-      });
-    supabase
-      .rpc("blocked_ranges", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() })
-      .then(({ data }) => {
-        if (alive) setBlocked(blocksToWindows((data as { starts_at: string; ends_at: string }[]) ?? [], day));
-      });
+    Promise.all([
+      supabase.rpc("blocked_ranges", { p_barber_id: barberId, p_from: from.toISOString(), p_to: to.toISOString() }),
+      supabase.rpc("booked_ranges", {
+        p_barber_id: barberId,
+        p_from: from.toISOString(),
+        p_to: to.toISOString(),
+        p_exclude_appointment_id: appointmentId,
+      }),
+    ]).then(([blocks, booked]) => {
+      if (!alive) return;
+      const rows = [
+        ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
+        ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
+      ];
+      setBlocked(blocksToWindows(rows, day));
+    });
     return () => {
       alive = false;
     };
-  }, [days, dayIdx, barberId, currentStartAt]);
-
-  function isBooked(t: string) {
-    const [h, m] = t.split(":").map(Number);
-    const d = new Date(days[dayIdx].date);
-    d.setHours(h, m, 0, 0);
-    return booked.includes(d.getTime());
-  }
+  }, [days, dayIdx, barberId, appointmentId]);
 
   function submit() {
     setError(null);
@@ -155,26 +158,20 @@ export function RescheduleForm({
           </p>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {slots.map((t) => {
-              const occupied = isBooked(t);
-              return (
-                <button
-                  key={t}
-                  disabled={occupied}
-                  onClick={() => setTime(t)}
-                  className={cn(
-                    "rounded-md border py-2 text-body tabular transition-colors",
-                    occupied
-                      ? "cursor-not-allowed border-border-subtle text-text-muted line-through opacity-60"
-                      : time === t
-                        ? "border-2 border-accent bg-accent-wash text-accent"
-                        : "border-border text-text hover:border-accent"
-                  )}
-                >
-                  {t}
-                </button>
-              );
-            })}
+            {slots.map((t) => (
+              <button
+                key={t}
+                onClick={() => setTime(t)}
+                className={cn(
+                  "rounded-md border py-2 text-body tabular transition-colors",
+                  time === t
+                    ? "border-2 border-accent bg-accent-wash text-accent"
+                    : "border-border text-text hover:border-accent"
+                )}
+              >
+                {t}
+              </button>
+            ))}
           </div>
         )}
       </section>
