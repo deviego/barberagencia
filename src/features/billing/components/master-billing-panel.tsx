@@ -99,7 +99,6 @@ export function MasterBillingPanel({ tenantId, billing }: { tenantId: string; bi
 
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-caption text-text-2">
         <span>Pago até: <strong className="text-text">{fmtDate(billing.paidUntil)}</strong></span>
-        {billing.trialActive && <span>Teste até: <strong className="text-text">{fmtDate(billing.trialEndsAt)}</strong></span>}
         <span>Status da conta: <strong className="text-text">{billing.tenantStatus}</strong></span>
       </div>
 

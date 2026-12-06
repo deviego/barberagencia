@@ -26,7 +26,7 @@ export async function MarketingSection() {
         </div>
         <h2 className="text-h4 font-semibold text-text">Campanhas a partir do plano Essencial</h2>
         <p className="text-body text-text-2">
-          Um lugar para registrar suas campanhas e se organizar. A plataforma não dispara mensagens em massa.
+          Campanhas saem pelo WhatsApp da barbearia ou por e-mail, com confirmação antes do envio. Disponível a partir do Essencial.
         </p>
         <Link href={PLAN_SCREEN_HREF} className={buttonVariants()}>
           Ver planos
@@ -40,7 +40,7 @@ export async function MarketingSection() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-body text-text-2">
-        A campanha fica registrada aqui para você se organizar. A plataforma não dispara mensagens em massa.
+        A mensagem só sai depois da confirmação. Descadastrados ficam de fora. Avulsos e aniversariantes pedem o plano Advance. O WhatsApp precisa estar conectado; sem telefone, o envio tenta o e-mail.
       </p>
       <MarketingForm canSegmented={!eff.gated || hasEntitlement(eff.plan, "marketing.segmented")} />
 

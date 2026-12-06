@@ -75,7 +75,7 @@ export async function createDistributor(input: CreateDistributorInput) {
   const phone = input.phone?.trim();
   if (phone) await admin.from("tenant_settings").upsert({ tenant_id: tenant.id, phone }, { onConflict: "tenant_id" });
 
-  // Contrato (dados legais). Sem período de teste: contrato pendente já no 1º acesso.
+  // Contrato pendente já no 1º acesso. trial_* fica vencido (coluna NOT NULL); não há teste.
   const now = new Date();
   const c = input.contract ?? {};
   const clean = (s?: string) => (s && s.trim() ? s.trim() : null);

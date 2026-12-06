@@ -8,7 +8,10 @@ export type QuickQueueTenantState = {
   id: string;
   kind: "BARBERSHOP" | "DISTRIBUTOR";
   saasPlan: string | null;
-  /** Fim do teste (tenant_contracts.trial_ends_at). null = sem teste registrado. */
+  /**
+   * Fim do teste gravado em tenant_contracts.trial_ends_at. Não libera a fila:
+   * o teste de 15 dias foi removido. O campo continua no estado para não mudar a leitura.
+   */
   trialEndsAt: string | null;
   /** tenants.queue_enabled: a fila da barbearia está ativada. */
   queueEnabled: boolean;
@@ -34,12 +37,13 @@ export function isQuickQueueSlug(slug: unknown): slug is string {
 }
 
 /**
- * Plano com fila: mesma regra do painel da fila. Durante o teste tudo é liberado; depois do
- * teste vale o recurso "queue" do plano (Essencial e Advance).
+ * Plano com fila: só o recurso "queue" (Essencial e Advance). O fim do teste não libera o Personal.
+ * `now` permanece na assinatura para os chamadores; a decisão não depende da data.
  */
 export function planAllowsQueue(state: Pick<QuickQueueTenantState, "saasPlan" | "trialEndsAt">, now: Date): boolean {
-  const gated = state.trialEndsAt ? new Date(state.trialEndsAt).getTime() <= now.getTime() : false;
-  return !gated || hasEntitlement(normalizeSaasPlan(state.saasPlan), "queue");
+  void state.trialEndsAt;
+  void now;
+  return hasEntitlement(normalizeSaasPlan(state.saasPlan), "queue");
 }
 
 /**
