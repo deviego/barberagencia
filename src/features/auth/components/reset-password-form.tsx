@@ -20,7 +20,13 @@ function pwStrength(pw: string): number {
 }
 
 /** Passo 2 da recuperação: definir a nova senha (o link já criou a sessão). */
-export function ResetPasswordForm() {
+export function ResetPasswordForm({
+  doneHref = "/",
+  invalidHref = "/client/recuperar-senha",
+}: {
+  doneHref?: string;
+  invalidHref?: string;
+} = {}) {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [hasSession, setHasSession] = useState(false);
@@ -48,7 +54,7 @@ export function ResetPasswordForm() {
     try {
       await updatePassword(pw);
       setDone(true);
-      router.replace("/"); // já logado — o layout roteia por papel
+      router.replace(doneHref); // já logado — o layout roteia por papel
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar a senha");
       setSaving(false);
@@ -70,7 +76,7 @@ export function ResetPasswordForm() {
           Este link é inválido ou expirou. Abra o link mais recente no mesmo navegador ou solicite
           um novo.
         </p>
-        <Link href="/client/recuperar-senha">
+        <Link href={invalidHref}>
           <Button className="w-full">Solicitar novo link</Button>
         </Link>
       </div>
