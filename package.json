@@ -12,7 +12,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "test:saas-pricing": "node scripts/test-saas-pricing.mjs"
+    "test:saas-pricing": "node scripts/test-saas-pricing.mjs",
+    "test:marcflow": "node --experimental-strip-types --test src/features/integrations/marcflow-barbearia.test.ts"
   },
   "engines": {
     "node": ">=20"

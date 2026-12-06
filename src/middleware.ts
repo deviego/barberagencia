@@ -15,12 +15,13 @@ function applyRefCookie(request: NextRequest, res: NextResponse): NextResponse {
 /** Rotas públicas (sem sessão). Todo o resto exige login. */
 const PUBLIC_PREFIXES = [
   "/client/login", "/client/cadastro", "/client/otp", "/client/recuperar-senha", "/client/redefinir-senha", "/client/auth",
-  "/admin/login", "/admin/auth",
+  "/admin/login", "/admin/auth", "/admin/redefinir-senha",
   "/master/login", "/master/auth",
   "/distributor/login", "/distributor/auth",
   "/b",
   "/design-system", "/termos", "/privacidade", "/convite", "/documentacao", "/distribuidoras", "/fila",
   "/api/master/report", // protegido por token próprio (não exige sessão)
+  "/api/integracoes/marcflow", // token MARCFLOW_SERVICE_TOKEN, conferido na rota
 ];
 /** robots/sitemap/llms.txt: servidos direto (antes iam para /client/login). */
 const SEO_FILES = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt"]);
