@@ -1,5 +1,4 @@
-import { addDays, format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo, formatSaoPauloDay, saoPauloDayKey, saoPauloDayRange, saoPauloMonthRange, saoPauloWeekRange } from "@/lib/datetime";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
 import { PosButton } from "@/features/admin/components/pos-drawer";
@@ -27,25 +26,27 @@ export default async function FinanceiroPage({
 }) {
   const params = await searchParams;
   const range: "day" | "week" | "month" = params.range === "week" || params.range === "month" ? params.range : "day";
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = saoPauloDayKey();
   const dateStr = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : today;
-  const base = new Date(dateStr + "T00:00:00");
 
   let from: Date;
   let to: Date;
   let label: string;
   if (range === "week") {
-    from = addDays(base, -base.getDay());
-    to = addDays(from, 7);
-    label = `Semana de ${format(from, "dd/MM")}`;
+    const week = saoPauloWeekRange(dateStr);
+    from = week.start;
+    to = week.end;
+    label = `Semana de ${formatSaoPauloDay(week.startKey, "dd/MM")}`;
   } else if (range === "month") {
-    from = new Date(base.getFullYear(), base.getMonth(), 1);
-    to = new Date(base.getFullYear(), base.getMonth() + 1, 1);
-    label = format(base, "MMMM yyyy", { locale: ptBR });
+    const month = saoPauloMonthRange(dateStr);
+    from = month.start;
+    to = month.end;
+    label = formatSaoPauloDay(dateStr, "MMMM yyyy");
   } else {
-    from = base;
-    to = addDays(base, 1);
-    label = dateStr === today ? `Hoje · ${format(base, "dd/MM")}` : `Dia ${format(base, "dd/MM")}`;
+    const day = saoPauloDayRange(dateStr);
+    from = day.start;
+    to = day.end;
+    label = dateStr === today ? `Hoje · ${formatSaoPauloDay(dateStr, "dd/MM")}` : `Dia ${formatSaoPauloDay(dateStr, "dd/MM")}`;
   }
 
   const [fin, details, byBarber, services, products, clients] = await Promise.all([
@@ -157,7 +158,7 @@ export default async function FinanceiroPage({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-body font-semibold text-text">{r.clientName}</span>
-                    <span className="text-caption text-text-muted tabular">{format(new Date(r.datetime), "dd/MM · HH:mm")}</span>
+                    <span className="text-caption text-text-muted tabular">{formatInSaoPaulo(r.datetime, "dd/MM · HH:mm")}</span>
                   </div>
                   <div className="truncate text-caption text-text-muted">
                     {r.items.length ? r.items.map((it) => `${it.qty > 1 ? it.qty + "× " : ""}${it.name}`).join(" · ") : "—"}

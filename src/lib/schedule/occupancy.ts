@@ -1,3 +1,4 @@
+import { saoPauloDayKey, saoPauloDayRange } from "@/lib/datetime";
 import { blocksToWindows, slotConflicts, type SlotWindow } from "@/lib/schedule/slots";
 
 type RpcClient = {
@@ -42,17 +43,14 @@ export async function assertSlotFree(
   excludeAppointmentId: string | null = null
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const start = new Date(startAt);
-  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const from = new Date(day);
-  const to = new Date(day);
-  to.setDate(to.getDate() + 1);
+  const { start: from, end: to } = saoPauloDayRange(saoPauloDayKey(start));
   const need = needMin > 0 ? needMin : 30;
   const occupied = await loadOccupiedWindows(
     supabase,
     barberId,
     from.toISOString(),
     to.toISOString(),
-    day,
+    start,
     excludeAppointmentId
   );
   // Também recusa folga pontual no start (blocked_ranges com instante).
@@ -64,7 +62,7 @@ export async function assertSlotFree(
   if (Array.isArray(pointBlocks) && pointBlocks.length > 0) {
     return { ok: false, error: "Esse horário está bloqueado na agenda." };
   }
-  if (slotConflicts(start, need, occupied, day)) {
+  if (slotConflicts(start, need, occupied, start)) {
     return {
       ok: false,
       error: "Esse horário não cabe na agenda — já existe outro atendimento nesse intervalo. Escolha outro horário.",

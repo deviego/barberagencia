@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { Baby, Check, Copy, Loader2, MessageCircle, Plus, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { AvatarUpload } from "@/components/avatar-upload";
 import { addFixedMakeup, adjustClientCuts, adminAddChild, cancelClientSubscription, changeFixedPlanSlot, fetchClientDetail, reinviteClient, removeFixedCut, updateClientAvatar } from "@/features/admin/actions";
+import { setClientMarketingOptOut } from "@/features/marketing/actions";
+import { Switch } from "@/components/ui/switch";
 import { CutMeter } from "@/components/cut-meter";
 import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/components/fixed-slot-fields";
 import { AssignCombo } from "@/features/admin/components/assign-combo";
@@ -35,6 +36,7 @@ interface Detail {
   barbers: { id: string; name: string }[];
   combos: { id: string; name: string; booking_mode?: string | null }[];
   futureFixed: number;
+  marketingOptOut?: boolean | null;
 }
 
 const STATUS: Record<string, string> = {
@@ -230,6 +232,22 @@ export function ClientDetail({ clientId }: { clientId: string }) {
             <Badge>Inativo</Badge>
           )}
         </div>
+        {data.marketingOptOut !== null && data.marketingOptOut !== undefined && (
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-caption text-text-2">Não receber campanhas</span>
+            <Switch
+              checked={data.marketingOptOut}
+              disabled={pending}
+              onChange={(v) => {
+                startTransition(async () => {
+                  const res = await setClientMarketingOptOut(client.id, v);
+                  if (!res.ok) setErr(res.error);
+                  else reload();
+                });
+              }}
+            />
+          </div>
+        )}
         {invited && (
           <div className="mt-3 flex flex-col gap-2">
             <p className="text-caption text-text-muted">Ainda não criou o acesso. Reconvidar gera um link novo (48h) e invalida o anterior.</p>
@@ -499,7 +517,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
               <div>
                 <div className="text-body text-text">{svc?.name ?? "Corte"}</div>
                 <div className="text-caption text-text-muted tabular">
-                  {format(new Date(h.start_at), "dd MMM yyyy · HH:mm", { locale: ptBR })}
+                  {formatInSaoPaulo(h.start_at, "dd MMM yyyy · HH:mm")}
                 </div>
               </div>
               <span className="text-caption text-text-muted">{STATUS[h.status] ?? h.status}</span>

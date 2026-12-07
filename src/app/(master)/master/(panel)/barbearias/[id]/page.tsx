@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { format } from "date-fns";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { ArrowLeft, ExternalLink, MapPin, Phone, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { KpiCard } from "@/components/kpi-card";
@@ -58,7 +58,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
               <Badge variant={t.status === "ACTIVE" ? "success" : "warning"}>
                 {t.status === "ACTIVE" ? "Ativa" : t.status}
               </Badge>
-              <span className="text-caption text-text-muted">Criada em {format(new Date(t.createdAt), "dd/MM/yyyy")}</span>
+              <span className="text-caption text-text-muted">Criada em {formatInSaoPaulo(t.createdAt, "dd/MM/yyyy")}</span>
             </div>
           </div>
         </div>

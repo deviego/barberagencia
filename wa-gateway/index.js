@@ -789,7 +789,32 @@ app.listen(PORT, () => {
     timezone: "America/Sao_Paulo",
   });
   log.info("cron de retenção dos registros técnicos ativo (todo dia, 03:30 BRT)");
+
+  // Lembrete de horário confirmado: o app monta a mensagem e devolve o envio para este gateway.
+  if (REPORT.appUrl && REPORT.token) {
+    cron.schedule("*/10 * * * *", () => runAppointmentReminders().catch((e) => log.error({ err: e?.message }, "lembretes falharam")), {
+      timezone: "America/Sao_Paulo",
+    });
+    log.info("cron de lembrete de horário ativo (a cada 10 min)");
+  } else {
+    log.info("lembrete de horário inativo (defina APP_REPORT_URL e REPORT_TOKEN)");
+  }
 });
+
+async function runAppointmentReminders() {
+  const res = await fetch(`${REPORT.appUrl}/api/jobs/appointment-reminders`, {
+    method: "POST",
+    headers: { "x-jobs-token": REPORT.token },
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || body?.ok === false) {
+    log.warn({ status: res.status, reason: body?.reason ?? null }, "lembretes de horário não rodaram");
+    return;
+  }
+  if ((body?.sent ?? 0) > 0 || (body?.failed ?? 0) > 0) {
+    log.info({ sent: body.sent ?? 0, failed: body.failed ?? 0 }, "lembretes de horário");
+  }
+}
 
 async function runRetention() {
   const { data, error } = await supabase.rpc("purge_technical_records");

@@ -6,6 +6,7 @@ import { KpiCard } from "@/components/kpi-card";
 import { getPartnerDetail, listTenantsMini, type PartnerType } from "@/features/partners/data";
 import { PartnerForm } from "@/features/partners/components/partner-form";
 import { CopyLink } from "@/features/partners/components/copy-link";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { formatBRL } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ export default async function PartnerDetailPage({ params }: { params: Promise<{ 
                     </td>
                     <td className="px-4 py-3"><Badge variant="accent">{t.planLabel}</Badge></td>
                     <td className="px-4 py-3 text-text-2">{STATUS_LABEL[t.status] ?? t.status}</td>
-                    <td className="px-4 py-3 text-right text-text-2 tabular">{new Date(t.createdAt).toLocaleDateString("pt-BR")}</td>
+                    <td className="px-4 py-3 text-right text-text-2 tabular">{formatInSaoPaulo(t.createdAt, "dd/MM/yyyy")}</td>
                   </tr>
                 ))
               )}

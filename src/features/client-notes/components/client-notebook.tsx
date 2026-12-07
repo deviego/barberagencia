@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, Lock, NotebookPen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { ConfirmModal } from "@/components/ui/modal";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { createClientNote, deleteClientNote, listClientNotes, updateClientNote } from "../actions";
 import {
   CLIENT_NOTE_MAX,
@@ -24,15 +25,7 @@ const tagLabel = (t: ClientNoteTag | null) => CLIENT_NOTE_TAGS.find((x) => x.val
 const fmtDate = (ymd: string) => ymd.split("-").reverse().join("/");
 
 /** ISO → "02/12/2026 14:30" no fuso da barbearia. */
-const fmtCreated = (iso: string) =>
-  new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Sao_Paulo",
-  });
+const fmtCreated = (iso: string) => formatInSaoPaulo(iso, "dd/MM/yyyy HH:mm");
 
 type Draft = { body: string; noteDate: string; tag: ClientNoteTag | "" };
 const EMPTY: Draft = { body: "", noteDate: "", tag: "" };

@@ -1,3 +1,5 @@
+import { saoPauloDayKey, saoPauloDayRange } from "@/lib/datetime";
+
 /**
  * Motor único de geração de horários da agenda (client + server).
  * Regra de negócio: os slots vão do início até o FECHAMENTO inclusive
@@ -31,9 +33,14 @@ function inBlocked(t: number, blocked: SlotWindow[]) {
   return blocked.some((b) => t >= b.startMin && t < b.endMin);
 }
 
-/** Converte blocos (timestamptz) para janelas em minutos relativas ao dia informado. */
+/** Meia-noite de São Paulo do dia civil do instante. Independente do fuso da máquina. */
+function saoPauloMidnightMs(day: Date): number {
+  return saoPauloDayRange(saoPauloDayKey(day)).start.getTime();
+}
+
+/** Converte blocos (timestamptz) para janelas em minutos relativas ao dia de São Paulo. */
 export function blocksToWindows(rows: { starts_at: string; ends_at: string }[], day: Date): SlotWindow[] {
-  const dayStartMs = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const dayStartMs = saoPauloMidnightMs(day);
   return rows
     .map((r) => ({
       startMin: Math.floor((new Date(r.starts_at).getTime() - dayStartMs) / 60000),
@@ -87,7 +94,7 @@ export function slotConflicts(
   blocked: SlotWindow[],
   day: Date = startAt
 ): boolean {
-  const dayStartMs = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const dayStartMs = saoPauloMidnightMs(day);
   const startMin = Math.floor((startAt.getTime() - dayStartMs) / 60000);
   const need = needMin > 0 ? needMin : 30;
   return rangeOverlaps(startMin, startMin + need, blocked);

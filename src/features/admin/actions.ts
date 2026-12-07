@@ -32,7 +32,7 @@ import {
   notifyServiceAdded,
   notifyInvite,
 } from "@/server/notifications/notify";
-import { checkFeature, checkLimit, guardNewSubscriber } from "@/lib/plan/effective"
+import { checkLimit, guardNewSubscriber } from "@/lib/plan/effective";
 import { assertSlotFree } from "@/lib/schedule/occupancy";
 
 async function setStatus(
@@ -254,25 +254,6 @@ export async function reinviteClient(clientId: string) {
   }
   revalidatePath("/admin/clientes");
   return { ok: true as const, token, whatsapp };
-}
-
-/** Cria uma campanha de marketing. */
-export async function createCampaign(values: { name: string; segment: string; message: string }) {
-  const gate = await checkFeature("marketing.basic");
-  if (!gate.allowed) return { ok: false as const, error: gate.message, blocked: gate };
-  const supabase = await createSupabaseServerClient();
-  const user = await getSessionUser();
-  if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
-  const { error } = await supabase.from("campaigns").insert({
-    tenant_id: user.tenantId,
-    name: values.name,
-    segment: values.segment,
-    message: values.message,
-    status: "ACTIVE",
-  });
-  if (error) return { ok: false as const, error: error.message };
-  revalidatePath("/admin/marketing");
-  return { ok: true as const };
 }
 
 /** Salva o branding (white-label) da unidade. */

@@ -163,11 +163,13 @@ await test("status: aberta só com fila rápida ligada, plano com fila e fila re
   assert.equal(rules.quickQueueStatus(state({ readFailed: true }), NOW), "UNAVAILABLE");
 });
 
-await test("plano: Personal sem fila depois do teste; durante o teste segue a regra do painel (liberado)", () => {
+await test("plano: Personal não tem fila, nem com data de teste no futuro", () => {
   assert.equal(rules.quickQueueStatus(state({ saasPlan: "personal" }), NOW), "UNAVAILABLE");
-  assert.equal(rules.quickQueueStatus(state({ saasPlan: "personal", trialEndsAt: FUTURE }), NOW), "OPEN");
+  assert.equal(rules.quickQueueStatus(state({ saasPlan: "personal", trialEndsAt: FUTURE }), NOW), "UNAVAILABLE");
+  assert.equal(rules.quickQueueStatus(state({ saasPlan: "personal", trialEndsAt: null }), NOW), "UNAVAILABLE");
   assert.equal(rules.planAllowsQueue({ saasPlan: "personal", trialEndsAt: PAST }, NOW), false);
   assert.equal(rules.planAllowsQueue({ saasPlan: "essencial", trialEndsAt: PAST }, NOW), true);
+  assert.equal(rules.planAllowsQueue({ saasPlan: "essencial", trialEndsAt: null }, NOW), true);
 });
 
 await test("despachante: só a chave da fila rápida leva para a jornada nova", () => {

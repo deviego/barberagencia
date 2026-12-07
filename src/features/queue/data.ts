@@ -1,4 +1,5 @@
 import "server-only";
+import { saoPauloDayKey } from "@/lib/datetime";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
@@ -42,7 +43,7 @@ export async function getQueueBoard(tenantId: string): Promise<{
   doneCount: number;
 }> {
   const admin = createSupabaseAdminClient();
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); // YYYY-MM-DD
+  const today = saoPauloDayKey(); // YYYY-MM-DD
 
   const map = (r: any): QueueBoardItem => ({
     id: r.id,
@@ -120,7 +121,7 @@ export type MyTicket = {
 /** Senha do cliente logado hoje (sob RLS). */
 export async function getMyTicket(): Promise<MyTicket | null> {
   const supabase = await createSupabaseServerClient();
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const today = saoPauloDayKey();
   const { data } = await supabase
     .from("queue_entries")
     .select("id, ticket_number, status, service_id, barber_id, barbers(name)")
@@ -176,7 +177,7 @@ async function planUsableClients(client: PgClient, ids: (string | null | undefin
 /** Fila do admin (WAITING + IN_SERVICE de hoje), sob RLS. */
 export async function getAdminQueue(): Promise<AdminQueueItem[]> {
   const supabase = await createSupabaseServerClient();
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const today = saoPauloDayKey();
   const { data } = await supabase
     .from("queue_entries")
     .select("id, ticket_number, status, joined_at, client_id, barber_id, source, phone_verified, clients(name), services(name), barbers(name)")
@@ -229,8 +230,7 @@ const emptyDay = (day: string): QueueDay => ({ day, total: 0, done: 0, left: 0, 
  */
 export async function getQueueHistory(days = 14): Promise<QueueHistory> {
   const supabase = await createSupabaseServerClient();
-  const tz = "America/Sao_Paulo";
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: tz });
+  const today = saoPauloDayKey();
   // início do período (today - (days-1)), calculado ao meio-dia UTC p/ evitar deslize de fuso.
   const startDate = new Date(`${today}T12:00:00Z`);
   startDate.setUTCDate(startDate.getUTCDate() - (days - 1));

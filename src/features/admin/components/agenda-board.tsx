@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { addSaoPauloDays, formatInSaoPaulo, formatSaoPauloDay, saoPauloDayKey } from "@/lib/datetime";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
@@ -113,7 +112,7 @@ export function AgendaBoard({
       >
         <div className="flex items-center justify-between">
           <span className="text-caption font-bold tabular">
-            {format(new Date(a.start_at), withDay ? "dd/MM HH:mm" : "HH:mm")}
+            {formatInSaoPaulo(a.start_at, withDay ? "dd/MM HH:mm" : "HH:mm")}
           </span>
           <span className="text-[10px] uppercase opacity-80">{st.label}</span>
         </div>
@@ -125,25 +124,19 @@ export function AgendaBoard({
 
   // ----- Visão SEMANA: 7 colunas por dia -----
   if (view === "week" && weekStart) {
-    const base = new Date(weekStart + "T00:00:00");
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(base);
-      d.setDate(base.getDate() + i);
-      return d;
-    });
+    const days = Array.from({ length: 7 }, (_, i) => addSaoPauloDays(weekStart, i));
     return (
       <>
         <div className="grid gap-3 md:grid-cols-7">
-          {days.map((d) => {
-            const key = format(d, "yyyy-MM-dd");
-            const list = appointments.filter((a) => format(new Date(a.start_at), "yyyy-MM-dd") === key);
+          {days.map((key) => {
+            const list = appointments.filter((a) => saoPauloDayKey(a.start_at) === key);
             return (
               <div key={key} className="rounded-lg border border-border bg-surface p-3">
                 <div className="mb-2 text-center">
                   <div className="text-caption font-semibold capitalize text-text">
-                    {format(d, "EEE", { locale: ptBR })}
+                    {formatSaoPauloDay(key, "EEE")}
                   </div>
-                  <div className="text-h5 font-bold tabular text-text">{format(d, "dd")}</div>
+                  <div className="text-h5 font-bold tabular text-text">{formatSaoPauloDay(key, "dd")}</div>
                 </div>
                 <div className="flex flex-col gap-2">
                   {list.length === 0 && (
@@ -252,7 +245,7 @@ export function AgendaBoard({
               })()}
               <Row
                 label="Horário"
-                value={format(new Date(selected.start_at), "EEE, dd MMM · HH:mm", { locale: ptBR })}
+                value={formatInSaoPaulo(selected.start_at, "EEE, dd MMM · HH:mm")}
               />
               <Row label="Falta" value={selected.no_show ? "Sim" : "Não"} />
               {selected.observations && <Row label="Observações" value={selected.observations} />}

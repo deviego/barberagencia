@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ContractDocument } from "./contract-document";
 import { ContractDataFields } from "./contract-data-fields";
 import { ContractPrintButton } from "./contract-print-button";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { updateContractData } from "../actions";
 import type { ContractView, ContractDataValue } from "../view";
 
@@ -22,19 +23,11 @@ export function MasterContractPanel({
   const [open, setOpen] = useState(false);
   const signed = view.signature.status === "SIGNED";
 
-  const trialEnds = new Date(view.trialEndsAt);
-  const trialLabel = signed
-    ? "Assinado"
-    : view.trialEnabled
-      ? `Teste até ${trialEnds.toLocaleDateString("pt-BR")}`
-      : "Sem teste";
-
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-h5 font-bold text-text">Contrato</h2>
         <Badge variant={signed ? "success" : "warning"}>{signed ? "Assinado" : "Pendente"}</Badge>
-        <span className="text-caption text-text-muted">{trialLabel}</span>
         <ContractPrintButton className="ml-auto" />
       </div>
 
@@ -43,7 +36,7 @@ export function MasterContractPanel({
           <span className="flex items-center gap-1.5 font-semibold text-success-strong">
             <ShieldCheck size={15} /> Assinado eletronicamente
           </span>
-          {view.signature.signedAt && <span>em {new Date(view.signature.signedAt).toLocaleString("pt-BR")}</span>}
+          {view.signature.signedAt && <span>em {formatInSaoPaulo(view.signature.signedAt, "dd/MM/yyyy, HH:mm")}</span>}
           {view.signature.signedName && <span>por {view.signature.signedName}</span>}
           {view.signature.signedIp && <span>IP {view.signature.signedIp}</span>}
         </div>

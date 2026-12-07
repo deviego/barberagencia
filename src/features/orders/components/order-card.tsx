@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { formatBRL } from "@/lib/utils";
 import type { OrderView } from "../data";
 import { OrderStatusActions } from "./order-status-actions";
@@ -21,7 +22,7 @@ export function OrderCard({ o, showActions }: { o: OrderView; showActions?: bool
           <span className="font-semibold text-text">{o.counterpartName}</span>
           <Badge variant={s.variant}>{s.label}</Badge>
         </div>
-        <div className="text-caption text-text-muted tabular">{new Date(o.createdAt).toLocaleString("pt-BR")}</div>
+        <div className="text-caption text-text-muted tabular">{formatInSaoPaulo(o.createdAt, "dd/MM/yyyy, HH:mm")}</div>
       </div>
       <div className="flex flex-col gap-1">
         {o.items.map((it, i) => (

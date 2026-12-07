@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { Headphones, Plus, Scissors } from "lucide-react";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { CutMeter } from "@/components/cut-meter";
 import { StatusBadge, type AppointmentStatus } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -53,7 +52,7 @@ export default async function ClientHome({
       <div>
         <h1 className="font-display text-h2 uppercase leading-none text-text">Olá, {firstName}</h1>
         <p className="mt-1 text-body text-text-muted">
-          {format(new Date(), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+          {formatInSaoPaulo(new Date(), "EEEE, dd 'de' MMMM")}
         </p>
       </div>
 
@@ -93,7 +92,7 @@ export default async function ClientHome({
           </div>
           <div className="text-h4 font-semibold text-text">{nextService?.name ?? "Agendamento"}</div>
           <div className="mt-1 text-body text-text-2 tabular">
-            {format(new Date(next.start_at), "EEE, dd MMM · HH:mm", { locale: ptBR })}
+            {formatInSaoPaulo(next.start_at, "EEE, dd MMM · HH:mm")}
             {nextBarber ? ` · com ${nextBarber.name}` : ""}
           </div>
           <div className="mt-4 flex flex-col gap-3">

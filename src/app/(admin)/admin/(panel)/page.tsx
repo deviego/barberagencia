@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { format } from "date-fns";
 import { Bell, Plus } from "lucide-react";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { KpiCard } from "@/components/kpi-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -53,7 +53,7 @@ export default async function AdminDashboard() {
         <div>
           <h1 className="text-h3 font-bold text-text">Dashboard</h1>
           <p className="text-caption text-text-muted capitalize">
-            {format(new Date(), "EEEE, dd 'de' MMMM")} — {d.apptsToday} agendamentos hoje
+            {formatInSaoPaulo(new Date(), "EEEE, dd 'de' MMMM")} — {d.apptsToday} agendamentos hoje
           </p>
         </div>
         <div className="flex gap-3">
@@ -113,7 +113,7 @@ export default async function AdminDashboard() {
             {today.map((a) => (
               <div key={a.id} className="flex items-center gap-3 rounded-md border border-border-subtle px-3 py-2.5">
                 <span className="text-body font-semibold text-text tabular">
-                  {format(new Date(a.start_at), "HH:mm")}
+                  {formatInSaoPaulo(a.start_at, "HH:mm")}
                 </span>
                 <div className="flex-1">
                   <div className="text-body text-text">{one(a.clients as { name: string }[] | { name: string })?.name ?? "Cliente"}</div>

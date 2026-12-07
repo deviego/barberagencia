@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Users, Scissors } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { formatBRL, cn } from "@/lib/utils";
 import type { BarberFinanceRow, BarberReceipt } from "@/features/admin/data";
 
@@ -104,7 +105,7 @@ export function BarberFinance({ barbers, detailed }: { barbers: BarberFinanceRow
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-body font-semibold text-text">{r.clientName}</span>
-                  <span className="text-caption text-text-muted tabular">{new Date(r.datetime).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="text-caption text-text-muted tabular">{formatInSaoPaulo(r.datetime, "dd/MM, HH:mm")}</span>
                 </div>
                 <div className="truncate text-caption text-text-muted">
                   {r.items.length ? r.items.map((it) => `${it.qty > 1 ? it.qty + "× " : ""}${it.name}`).join(" · ") : "—"}

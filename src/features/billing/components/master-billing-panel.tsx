@@ -9,6 +9,7 @@ import { brlInputFromNumber, parseBRLToNumber, maskBRL } from "@/lib/masks";
 import { formatBRL } from "@/lib/utils";
 import { registerSaasPayment, setTenantStatus, updateBillingTerms } from "../actions";
 import type { SaasBilling } from "../data";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { suggestPayment } from "@/lib/billing/saas-pricing";
 
 const STATE: Record<SaasBilling["state"], { label: string; variant: React.ComponentProps<typeof Badge>["variant"] }> = {
@@ -27,7 +28,7 @@ const METHODS = [
 ];
 
 function fmtDate(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString("pt-BR") : "—";
+  return iso ? formatInSaoPaulo(iso, "dd/MM/yyyy") : "—";
 }
 
 /** Cobrança da mensalidade do SaaS (MASTER): status, registrar pagamento/renovar, suspender. */
@@ -99,7 +100,6 @@ export function MasterBillingPanel({ tenantId, billing }: { tenantId: string; bi
 
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-caption text-text-2">
         <span>Pago até: <strong className="text-text">{fmtDate(billing.paidUntil)}</strong></span>
-        {billing.trialActive && <span>Teste até: <strong className="text-text">{fmtDate(billing.trialEndsAt)}</strong></span>}
         <span>Status da conta: <strong className="text-text">{billing.tenantStatus}</strong></span>
       </div>
 

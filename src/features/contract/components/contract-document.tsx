@@ -1,3 +1,4 @@
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { buildContract, type ContractFields } from "../template";
 
 export type SignatureInfo = {
@@ -20,7 +21,7 @@ export function ContractDocument({
 }) {
   const { title, parties, sections } = buildContract(fields);
   const signedDate = signature?.signedAt
-    ? new Date(signature.signedAt).toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" })
+    ? formatInSaoPaulo(signature.signedAt, "d 'de' MMMM 'de' yyyy 'às' HH:mm")
     : null;
 
   return (

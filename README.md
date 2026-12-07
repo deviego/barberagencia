@@ -14,8 +14,8 @@ próprios. 4 perfis: **Cliente**, **Admin da Unidade**, **Rede/Franquia**, **Adm
 ## Permissionamento (3 camadas)
 1. **RBAC** — papéis `CLIENT` / `UNIT_ADMIN` / `NETWORK_ADMIN` / `MASTER` (`src/lib/rbac.ts`)
 2. **Entitlements por plano SaaS** — `personal` / `essencial` / `advance`: limites (barbeiros, mensalistas,
-   agendamentos/mês, admins) e recursos (marketing, fila, etc.), **trial-aware** (`src/lib/entitlements.ts`,
-   `src/lib/plan/effective.ts`)
+   agendamentos/mês, admins) e recursos (marketing, fila, etc.). Não há teste grátis: o plano vale
+   desde o primeiro acesso (`src/lib/entitlements.ts`, `src/lib/plan/effective.ts`)
 3. **Regras por combo do cliente** — saldo de cortes, renovação mensal, agendamento-como-solicitação
 
 ## Setup
@@ -40,7 +40,7 @@ npm run dev
 ## Status
 App do **Cliente** e painel do **Admin** completos e persistindo (agendar/comanda, pedidos, planos
 flexíveis e **fixos**, clientes, produtos **com foto**, barbeiros, financeiro, marketing, branding).
-Recursos avançados no ar: **contratos** (teste 15d → aceite), **limitação por plano** (entitlements +
+Recursos avançados no ar: **contratos** (aceite desde o primeiro acesso, sem teste grátis), **limitação por plano** (entitlements +
 upgrade), **fila** (App/QR + **totem** + painel TV), **painel Master** (criar/gerir barbearias). WhatsApp
 via gateway próprio (`wa-gateway/`, deploy em Railway/Oracle — ver guias). Documentação de uso completa
 em `DOCUMENTACAO.md`.
