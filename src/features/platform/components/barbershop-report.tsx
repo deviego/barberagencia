@@ -4,16 +4,14 @@ import { useState, useTransition } from "react";
 import { Download, Send, Check, AlertTriangle, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { saoPauloDayKey, saoPauloMonthRange } from "@/lib/datetime";
 import { sendBarbershopReport } from "@/features/platform/actions";
 
 /** Relatório da barbearia (no detalhe do master): filtro de período + baixar PDF + enviar no WhatsApp. */
 export function BarbershopReport({ tenantId }: { tenantId: string }) {
-  const today = new Date();
-  const first = new Date(today.getFullYear(), today.getMonth(), 1);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-  const [from, setFrom] = useState(iso(first));
-  const [to, setTo] = useState(iso(today));
+  const todayKey = saoPauloDayKey();
+  const [from, setFrom] = useState(saoPauloMonthRange(todayKey).startKey);
+  const [to, setTo] = useState(todayKey);
   const [pending, startTransition] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 

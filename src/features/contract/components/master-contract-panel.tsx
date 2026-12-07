@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ContractDocument } from "./contract-document";
 import { ContractDataFields } from "./contract-data-fields";
 import { ContractPrintButton } from "./contract-print-button";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { updateContractData } from "../actions";
 import type { ContractView, ContractDataValue } from "../view";
 
@@ -35,7 +36,7 @@ export function MasterContractPanel({
           <span className="flex items-center gap-1.5 font-semibold text-success-strong">
             <ShieldCheck size={15} /> Assinado eletronicamente
           </span>
-          {view.signature.signedAt && <span>em {new Date(view.signature.signedAt).toLocaleString("pt-BR")}</span>}
+          {view.signature.signedAt && <span>em {formatInSaoPaulo(view.signature.signedAt, "dd/MM/yyyy, HH:mm")}</span>}
           {view.signature.signedName && <span>por {view.signature.signedName}</span>}
           {view.signature.signedIp && <span>IP {view.signature.signedIp}</span>}
         </div>

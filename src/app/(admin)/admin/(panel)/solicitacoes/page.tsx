@@ -1,6 +1,5 @@
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { RequestCard, type RequestRow } from "@/features/admin/components/request-card";
 import { PlanRequestCard, type PlanRequestRow } from "@/features/admin/components/plan-request-card";
 import { ReservationCard, type ReservationRow } from "@/features/admin/components/reservation-card";
@@ -109,7 +108,7 @@ export default async function SolicitacoesPage() {
               <div>
                 <div className="text-body font-semibold text-text">{client?.name ?? "Cliente"}</div>
                 <div className="text-caption text-text-muted">
-                  {svc?.name ?? "Serviço"} · {format(new Date(c.start_at), "dd MMM · HH:mm", { locale: ptBR })}
+                  {svc?.name ?? "Serviço"} · {formatInSaoPaulo(c.start_at, "dd MMM · HH:mm")}
                 </div>
               </div>
               {c.consumed_from_plan ? (

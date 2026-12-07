@@ -9,6 +9,7 @@ import { brlInputFromNumber, parseBRLToNumber, maskBRL } from "@/lib/masks";
 import { formatBRL } from "@/lib/utils";
 import { registerSaasPayment, setTenantStatus, updateBillingTerms } from "../actions";
 import type { SaasBilling } from "../data";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { suggestPayment } from "@/lib/billing/saas-pricing";
 
 const STATE: Record<SaasBilling["state"], { label: string; variant: React.ComponentProps<typeof Badge>["variant"] }> = {
@@ -27,7 +28,7 @@ const METHODS = [
 ];
 
 function fmtDate(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString("pt-BR") : "—";
+  return iso ? formatInSaoPaulo(iso, "dd/MM/yyyy") : "—";
 }
 
 /** Cobrança da mensalidade do SaaS (MASTER): status, registrar pagamento/renovar, suspender. */

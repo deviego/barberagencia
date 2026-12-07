@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { CalendarClock, Check, Scissors } from "lucide-react";
 import { CutMeter } from "@/components/cut-meter";
 import { Badge } from "@/components/ui/badge";
@@ -127,7 +126,7 @@ export default async function MeuPlanoPage() {
                   <div key={a.id} className="flex items-center gap-3 rounded-md border border-border-subtle px-3 py-2.5">
                     <Scissors size={15} className="text-accent" />
                     <span className="flex-1 text-body text-text capitalize">
-                      {format(new Date(a.start_at), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR })}
+                      {formatInSaoPaulo(a.start_at, "EEEE, dd 'de' MMMM 'às' HH:mm")}
                     </span>
                     <span className="text-caption text-text-muted">
                       {one(a.barbers as { name: string }[] | { name: string })?.name ?? ""}

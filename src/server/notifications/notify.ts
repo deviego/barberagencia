@@ -1,7 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatBRL } from "@/lib/utils";
@@ -98,7 +97,7 @@ export async function notifyServiceStarted(appointmentId: string) {
     one(appt.combo_plans as { name: string }[] | { name: string })?.name ??
     "seu atendimento";
   const barber = one(appt.barbers as { name: string }[] | { name: string })?.name;
-  const quando = format(new Date(appt.start_at as string), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
+  const quando = formatInSaoPaulo(appt.start_at as string, "EEEE, dd 'de' MMMM 'às' HH:mm");
 
   const msg =
     `✂️ *${brand.name}*\n` +
@@ -134,7 +133,7 @@ export async function notifyServiceAdded(
   const brand = await brandFor(appt.tenant_id);
   const nome = (client?.name ?? "").split(" ")[0];
   const barber = one(appt.barbers as { name: string }[] | { name: string })?.name;
-  const quando = format(new Date(appt.start_at as string), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
+  const quando = formatInSaoPaulo(appt.start_at as string, "EEEE, dd 'de' MMMM 'às' HH:mm");
   const titulo = item.kind === "product" ? "PRODUTO ADICIONADO" : "SERVIÇO ADICIONADO";
   const valor = item.priceBRL > 0 ? ` — *${formatBRL(item.priceBRL * item.qty)}* (no local)` : "";
 
@@ -359,7 +358,7 @@ export async function notifyAppointmentCancelled(appointmentId: string) {
     one(appt.combo_plans as { name: string }[] | { name: string })?.name ??
     "seu atendimento";
   const barber = one(appt.barbers as { name: string }[] | { name: string })?.name;
-  const quando = format(new Date(appt.start_at as string), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
+  const quando = formatInSaoPaulo(appt.start_at as string, "EEEE, dd 'de' MMMM 'às' HH:mm");
 
   const msg =
     `✂️ *${brand.name}*\n` +
@@ -575,7 +574,7 @@ export async function notifyAppointmentRequested(appointmentId: string) {
     "seu atendimento";
   const barber = one(appt.barbers as { name: string }[] | { name: string })?.name;
   const child = one(appt.children as { name: string }[] | { name: string })?.name;
-  const quando = format(new Date(appt.start_at as string), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
+  const quando = formatInSaoPaulo(appt.start_at as string, "EEEE, dd 'de' MMMM 'às' HH:mm");
   const items = (appt.appointment_items as { price_brl: number; qty: number; covered_by_plan: boolean }[] | null) ?? [];
   const total = items.reduce((s, i) => (i.covered_by_plan ? s : s + Number(i.price_brl) * i.qty), 0);
   const valorTxt = items.length === 0 ? "" : total > 0 ? `${formatBRL(total)} (no local)` : "incluído no plano";
@@ -632,7 +631,7 @@ export async function notifyAppointmentConfirmed(appointmentId: string) {
     "seu atendimento";
   const barber = one(appt.barbers as { name: string }[] | { name: string })?.name;
   const child = one(appt.children as { name: string }[] | { name: string })?.name;
-  const quando = format(new Date(appt.start_at as string), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
+  const quando = formatInSaoPaulo(appt.start_at as string, "EEEE, dd 'de' MMMM 'às' HH:mm");
 
   // E-mail (Resend)
   if (email) {

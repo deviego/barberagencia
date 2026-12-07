@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { getDistributors } from "@/features/distributor/data";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export default async function DistribuidoresPage() {
                   </td>
                   <td className="px-4 py-3"><Badge variant="accent">{d.planLabel}</Badge></td>
                   <td className="px-4 py-3"><Badge variant={(STATUS[d.status] ?? STATUS.ACTIVE).variant}>{(STATUS[d.status] ?? STATUS.ACTIVE).label}</Badge></td>
-                  <td className="px-4 py-3 text-right text-text-2 tabular">{new Date(d.createdAt).toLocaleDateString("pt-BR")}</td>
+                  <td className="px-4 py-3 text-right text-text-2 tabular">{formatInSaoPaulo(d.createdAt, "dd/MM/yyyy")}</td>
                 </tr>
               ))
             )}

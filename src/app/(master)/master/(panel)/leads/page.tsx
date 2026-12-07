@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { getLeads, parseLeadOrigem } from "@/features/leads/data";
 import { LEAD_ORIGENS, type LeadStatus } from "@/features/leads/rate-limit";
 import { ORDER_CHANNEL_LABELS, type OrderChannel } from "@/features/leads/schema";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { LeadRowActions } from "./lead-row-actions";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                   <tr key={l.id} className="border-b border-border-subtle align-top">
                     <td className="px-4 py-3">
                       {anonymized ? (
-                        <span className="text-text-muted">Anonimizado em {new Date(l.anonymized_at!).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
+                        <span className="text-text-muted">Anonimizado em {formatInSaoPaulo(l.anonymized_at!, "dd/MM/yyyy")}</span>
                       ) : (
                         <>
                           <div className="font-semibold text-text">{l.name}</div>
@@ -90,7 +91,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       )}
                       <div className="mt-1 text-caption text-text-muted">
                         {ORIGEM_LABEL[l.origem] ?? l.origem} ·{" "}
-                        {new Date(l.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+                        {formatInSaoPaulo(l.created_at, "dd/MM/yyyy, HH:mm")}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-text-2">{[l.city, l.state].filter(Boolean).join(" / ") || "—"}</td>

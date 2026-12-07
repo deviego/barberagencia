@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { Baby, NotebookPen, Play, Plus, Trash2, Scissors, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -123,7 +122,7 @@ export function ComandaPanel({
                   {inService ? <Badge variant="accent">Em atendimento</Badge> : <Badge variant="warning">Aguardando</Badge>}
                 </div>
                 <div className="text-caption text-text-muted tabular">
-                  {format(new Date(c.start_at), "HH:mm", { locale: ptBR })} · {itemsOf(c).length} item(ns)
+                  {formatInSaoPaulo(c.start_at, "HH:mm")} · {itemsOf(c).length} item(ns)
                 </div>
                 <div className="text-body font-bold text-accent tabular">{formatBRL(totalOf(c))}</div>
               </button>

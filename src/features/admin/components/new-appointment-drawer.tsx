@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { saoPauloDayKey, saoPauloDayRange, saoPauloWeekday } from "@/lib/datetime";
 import { buildDaySlots, blocksToWindows, type SlotWindow } from "@/lib/schedule/slots";
 import { formatBRL, cn } from "@/lib/utils";
 import { maskPhoneBR } from "@/lib/masks";
@@ -151,7 +152,7 @@ export function NewAppointmentDrawer({
   const slots = useMemo(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) return [];
-    const wd = day.getDay();
+    const wd = saoPauloWeekday(saoPauloDayKey(day));
     const windows = workingHours
       .filter((x) => x.barber_id === barberId && x.weekday === wd)
       .map((w) => ({ startMin: w.start_min, endMin: w.end_min }));
@@ -164,10 +165,7 @@ export function NewAppointmentDrawer({
       setBlocked([]);
       return;
     }
-    const from = new Date(day);
-    from.setHours(0, 0, 0, 0);
-    const to = new Date(from);
-    to.setDate(to.getDate() + 1);
+    const { start: from, end: to } = saoPauloDayRange(saoPauloDayKey(day));
     const supabase = createSupabaseBrowserClient();
     let alive = true;
     Promise.all([

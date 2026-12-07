@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { Check, Package, Plus, Scissors, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
@@ -101,7 +100,7 @@ export function ClientPedidosList({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-body font-semibold text-text tabular">
-                {format(new Date(o.start_at), "EEE, dd MMM · HH:mm", { locale: ptBR })}
+                {formatInSaoPaulo(o.start_at, "EEE, dd MMM · HH:mm")}
               </span>
               {inService ? <Badge variant="accent">Em atendimento</Badge> : <StatusBadge status={o.status as AppointmentStatus} />}
             </div>
@@ -123,7 +122,7 @@ export function ClientPedidosList({
       <Drawer
         open={selected !== null}
         onClose={() => setSelectedId(null)}
-        title={selected ? format(new Date(selected.start_at), "dd MMM · HH:mm", { locale: ptBR }) : "Pedido"}
+        title={selected ? formatInSaoPaulo(selected.start_at, "dd MMM · HH:mm") : "Pedido"}
       >
         {selected &&
           (() => {

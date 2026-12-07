@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { Baby, Check, Copy, Loader2, MessageCircle, Plus, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -518,7 +517,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
               <div>
                 <div className="text-body text-text">{svc?.name ?? "Corte"}</div>
                 <div className="text-caption text-text-muted tabular">
-                  {format(new Date(h.start_at), "dd MMM yyyy · HH:mm", { locale: ptBR })}
+                  {formatInSaoPaulo(h.start_at, "dd MMM yyyy · HH:mm")}
                 </div>
               </div>
               <span className="text-caption text-text-muted">{STATUS[h.status] ?? h.status}</span>

@@ -1,6 +1,5 @@
 import "server-only";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { hasEntitlement, normalizeSaasPlan } from "@/lib/entitlements";
 import { sendWhatsApp } from "@/server/notifications/whatsapp";
@@ -91,7 +90,7 @@ export async function runAppointmentReminders(now = new Date()) {
         "seu atendimento";
       const barber = one(appt.barbers as { name: string } | { name: string }[])?.name ?? null;
       const nome = (client?.name ?? "").split(" ")[0] ?? "";
-      const when = format(new Date(appt.start_at as string), "EEEE, dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
+      const when = formatInSaoPaulo(appt.start_at as string, "EEEE, dd 'de' MMMM 'às' HH:mm");
       const message = buildReminderMessage({
         shop: tenant.name,
         firstName: nome,

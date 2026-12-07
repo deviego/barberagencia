@@ -2,8 +2,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/utils";
@@ -45,7 +44,7 @@ export function ReservationCard({ res }: { res: ReservationRow }) {
           <div>
             <div className="text-body font-semibold text-text">{client?.name ?? "Cliente"}</div>
             <div className="text-caption text-text-muted tabular">
-              {format(new Date(res.created_at), "dd MMM · HH:mm", { locale: ptBR })}
+              {formatInSaoPaulo(res.created_at, "dd MMM · HH:mm")}
             </div>
           </div>
         </div>

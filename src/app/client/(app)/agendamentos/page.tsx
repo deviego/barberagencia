@@ -1,5 +1,4 @@
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo, saoPauloDayKey } from "@/lib/datetime";
 import { Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppointmentSection, one, type Appt } from "@/features/client/components/appointment-card";
@@ -27,8 +26,8 @@ export default async function AgendamentosPage() {
     Reservation[],
   ];
 
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-  const dayOf = (a: Appt) => format(new Date(a.start_at), "yyyy-MM-dd");
+  const todayStr = saoPauloDayKey();
+  const dayOf = (a: Appt) => saoPauloDayKey(a.start_at);
   const active = all.filter((a) => !CANCELLED_STATUSES.includes(a.status));
   const hoje = active.filter((a) => dayOf(a) === todayStr).sort((x, y) => (x.start_at < y.start_at ? -1 : 1));
   const futuros = active.filter((a) => dayOf(a) > todayStr).sort((x, y) => (x.start_at < y.start_at ? -1 : 1));
@@ -67,7 +66,7 @@ export default async function AgendamentosPage() {
                       {r.qty}x {p?.name ?? "Produto"}
                     </div>
                     <div className="text-caption text-text-muted tabular">
-                      {format(new Date(r.created_at), "dd MMM · HH:mm", { locale: ptBR })}
+                      {formatInSaoPaulo(r.created_at, "dd MMM · HH:mm")}
                       {p ? ` · ${formatBRL(p.price_brl * r.qty)}` : ""}
                     </div>
                   </div>

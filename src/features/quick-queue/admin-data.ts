@@ -1,4 +1,5 @@
 import "server-only";
+import { saoPauloDayKey } from "@/lib/datetime";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { QUICK_QUEUE_TENANT_CAP_KINDS, type QuickQueueAdminState, type QuickQueueLimitKind, type QuickQueueLimitSummary } from "./types";
 
@@ -8,7 +9,7 @@ import { QUICK_QUEUE_TENANT_CAP_KINDS, type QuickQueueAdminState, type QuickQueu
  * Sem telefone, aparelho ou cliente: só tipo e quantidade.
  */
 export async function getQuickQueueLimitSummary(tenantId: string): Promise<QuickQueueLimitSummary | null> {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const day = saoPauloDayKey();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("quick_queue_limit_daily")

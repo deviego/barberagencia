@@ -1,4 +1,5 @@
 import "server-only";
+import { addSaoPauloMonths, formatSaoPauloDay, saoPauloDayKey, saoPauloDayRange, saoPauloMonthKey, saoPauloMonthRange } from "@/lib/datetime";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
@@ -20,17 +21,16 @@ export async function listRequests() {
 export async function getDashboard() {
   const supabase = await createSupabaseServerClient();
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const sixStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-  const dayStart = new Date(now);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(dayStart);
-  dayEnd.setDate(dayEnd.getDate() + 1);
+  const todayKey = saoPauloDayKey(now);
+  const day = saoPauloDayRange(todayKey);
+  const month = saoPauloMonthRange(todayKey);
+  const monthKey = todayKey.slice(0, 7);
+  const sixStart = saoPauloMonthRange(`${addSaoPauloMonths(monthKey, -5)}-01`).start;
 
   const [rev, revDay, apptsToday, subs, pending, sixRev, today] = await Promise.all([
-    supabase.from("financial_entries").select("amount_brl").eq("type", "REVENUE").gte("occurred_at", monthStart.toISOString()),
-    supabase.from("financial_entries").select("amount_brl").eq("type", "REVENUE").gte("occurred_at", dayStart.toISOString()).lt("occurred_at", dayEnd.toISOString()),
-    supabase.from("appointments").select("id", { count: "exact", head: true }).gte("start_at", dayStart.toISOString()).lt("start_at", dayEnd.toISOString()),
+    supabase.from("financial_entries").select("amount_brl").eq("type", "REVENUE").gte("occurred_at", month.start.toISOString()),
+    supabase.from("financial_entries").select("amount_brl").eq("type", "REVENUE").gte("occurred_at", day.start.toISOString()).lt("occurred_at", day.end.toISOString()),
+    supabase.from("appointments").select("id", { count: "exact", head: true }).gte("start_at", day.start.toISOString()).lt("start_at", day.end.toISOString()),
     supabase.from("client_subscriptions").select("id", { count: "exact", head: true }).eq("status", "ACTIVE"),
     supabase.from("appointments").select("id", { count: "exact", head: true }).eq("status", "REQUESTED"),
     supabase.from("financial_entries").select("amount_brl, occurred_at").eq("type", "REVENUE").gte("occurred_at", sixStart.toISOString()),
@@ -40,13 +40,18 @@ export async function getDashboard() {
   const revenueMonth = (rev.data ?? []).reduce((s, r) => s + Number(r.amount_brl), 0);
   const revenueToday = (revDay.data ?? []).reduce((s, r) => s + Number(r.amount_brl), 0);
   const buckets = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
-    return { month: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), value: 0, current: i === 5 };
+    const key = addSaoPauloMonths(monthKey, -(5 - i));
+    return {
+      key,
+      month: formatSaoPauloDay(`${key}-01`, "MMM").replace(".", ""),
+      value: 0,
+      current: i === 5,
+    };
   });
   for (const e of sixRev.data ?? []) {
-    const d = new Date(e.occurred_at as string);
-    const diff = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
-    if (diff >= 0 && diff <= 5) buckets[5 - diff].value += Number(e.amount_brl);
+    const key = saoPauloMonthKey(e.occurred_at as string);
+    const bucket = buckets.find((b) => b.key === key);
+    if (bucket) bucket.value += Number(e.amount_brl);
   }
 
   return {
@@ -55,7 +60,7 @@ export async function getDashboard() {
     apptsToday: apptsToday.count ?? 0,
     subscribers: subs.count ?? 0,
     pending: pending.count ?? 0,
-    revenue6m: buckets,
+    revenue6m: buckets.map(({ month: label, value, current }) => ({ month: label, value, current })),
     today,
   };
 }
@@ -63,8 +68,7 @@ export async function getDashboard() {
 /** Financeiro de um período (reais). Sem args = mês corrente. */
 export async function getFinance(fromISO?: string, toISO?: string) {
   const supabase = await createSupabaseServerClient();
-  const now = new Date();
-  const from = fromISO ?? new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const from = fromISO ?? saoPauloMonthRange(saoPauloDayKey()).start.toISOString();
   let query = supabase
     .from("financial_entries")
     .select("type, amount_brl, method, occurred_at")
@@ -457,10 +461,7 @@ export async function getProductReservations() {
 /** Comandas de hoje (confirmadas, em atendimento e finalizadas) para a aba Pedidos. */
 export async function getComandas() {
   const supabase = await createSupabaseServerClient();
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const { start, end } = saoPauloDayRange(saoPauloDayKey());
   const { data } = await supabase
     .from("appointments")
     .select(
@@ -535,10 +536,7 @@ export async function getClientDetail(id: string) {
 /** Agenda do dia (todos os status ativos) do tenant. */
 export async function getTodayAppointments() {
   const supabase = await createSupabaseServerClient();
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+  const { start, end } = saoPauloDayRange(saoPauloDayKey());
   const { data } = await supabase
     .from("appointments")
     .select("id, start_at, status, no_show, barber_id, clients(name), services(name), combo_plans(name), appointment_items(kind, name, price_brl, qty, covered_by_plan)")

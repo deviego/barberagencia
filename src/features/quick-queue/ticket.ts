@@ -1,4 +1,5 @@
 import "server-only";
+import { saoPauloDayKey } from "@/lib/datetime";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { QUICK_QUEUE_STATUS_LIMITS } from "./limits";
 import { pickDeviceTicket, type QuickQueueSnapshot, type QuickQueueTicketRow } from "./ticket-rules";
@@ -16,7 +17,7 @@ type TicketRowWithId = QuickQueueTicketRow & { id: string };
 
 /** Dia de hoje em America/Sao_Paulo (mesma regra do banco para queue_entries.day). */
 export function todaySaoPaulo(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
+  return saoPauloDayKey(now);
 }
 
 /** Credencial válida desta barbearia → id do aparelho. null = sem credencial; "error" = leitura falhou. */

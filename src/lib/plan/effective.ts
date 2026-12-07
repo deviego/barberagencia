@@ -1,4 +1,5 @@
 import "server-only";
+import { saoPauloDayKey, saoPauloMonthRange } from "@/lib/datetime";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSessionUser } from "@/lib/auth/session";
@@ -65,10 +66,7 @@ async function count(table: string, apply?: (q: any) => any): Promise<number> {
 }
 
 function monthStartISO(): string {
-  const d = new Date();
-  d.setDate(1);
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
+  return saoPauloMonthRange(saoPauloDayKey()).start.toISOString();
 }
 
 const LIMIT_COUNT: Record<NumericLimitKey, () => Promise<number>> = {

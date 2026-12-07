@@ -1,4 +1,5 @@
 import "server-only";
+import { formatInSaoPaulo, formatSaoPauloDay, saoPauloDayKey, saoPauloMonthRange } from "@/lib/datetime";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { normalizeSaasPlan } from "@/lib/entitlements";
 
@@ -112,11 +113,12 @@ const TZ = "America/Sao_Paulo";
 export async function getMonthlyReport(ref?: Date): Promise<MonthlyReport> {
   const admin = createSupabaseAdminClient();
   const base = ref ?? new Date();
-  const start = new Date(base.getFullYear(), base.getMonth(), 1, 0, 0, 0);
-  const end = new Date(base.getFullYear(), base.getMonth() + 1, 1, 0, 0, 0);
+  const month = saoPauloMonthRange(saoPauloDayKey(base));
+  const start = month.start;
+  const end = month.end;
   const startISO = start.toISOString();
   const endISO = end.toISOString();
-  const label = start.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const label = formatSaoPauloDay(month.startKey, "MMMM yyyy");
 
   const [tenantsRes, clientsRes, subsRes, finRes] = await Promise.all([
     admin.from("tenants").select("id, name, saas_plan, status"),
@@ -268,25 +270,26 @@ async function itemsBreakdown(
 export async function getBarbershopReport(tenantId: string, from?: Date, to?: Date): Promise<BarbershopReport | null> {
   const admin = createSupabaseAdminClient();
   const now = new Date();
-  const start = from ?? new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
-  const end = to ?? new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0);
+  const fallback = saoPauloMonthRange(saoPauloDayKey(now));
+  const start = from ?? fallback.start;
+  const end = to ?? fallback.end;
   const startISO = start.toISOString();
   const endISO = end.toISOString();
-  const label = `${start.toLocaleDateString("pt-BR")} — ${new Date(end.getTime() - 86400000).toLocaleDateString("pt-BR")}`;
+  const label = `${formatInSaoPaulo(start, "dd/MM/yyyy")} — ${formatInSaoPaulo(new Date(end.getTime() - 1), "dd/MM/yyyy")}`;
 
   // Período anterior de mesmo tamanho (para crescimento).
   const lenMs = end.getTime() - start.getTime();
   const prevStart = new Date(start.getTime() - lenMs);
   const prevStartISO = prevStart.toISOString();
   const prevEndISO = startISO;
-  const prevLabel = `${prevStart.toLocaleDateString("pt-BR")} — ${new Date(start.getTime() - 86400000).toLocaleDateString("pt-BR")}`;
+  const prevLabel = `${formatInSaoPaulo(prevStart, "dd/MM/yyyy")} — ${formatInSaoPaulo(new Date(start.getTime() - 1), "dd/MM/yyyy")}`;
 
   const { data: t } = await admin.from("tenants").select("id, name, saas_plan").eq("id", tenantId).maybeSingle();
   if (!t) return null;
   const { data: settings } = await admin.from("tenant_settings").select("phone").eq("tenant_id", tenantId).maybeSingle();
 
-  const startDayStr = start.toISOString().slice(0, 10);
-  const endDayStr = end.toISOString().slice(0, 10);
+  const startDayStr = saoPauloDayKey(start);
+  const endDayStr = saoPauloDayKey(end);
 
   const [
     clientsRes,
@@ -346,7 +349,7 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
   const barberRev = new Map<string, number>();
   for (const f of fins) {
     const amt = num(f.amount_brl);
-    const dayKey = new Date(f.occurred_at as string).toISOString().slice(0, 10);
+    const dayKey = saoPauloDayKey(f.occurred_at as string);
     const day = dayMap.get(dayKey) ?? { entradas: 0, saidas: 0 };
     if (f.type === "REVENUE") {
       entradas += amt;
@@ -379,7 +382,7 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
 
   const daily = [...dayMap.entries()]
     .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([d, v]) => ({ date: new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR"), entradas: v.entradas, saidas: v.saidas }));
+    .map(([d, v]) => ({ date: formatSaoPauloDay(d, "dd/MM/yyyy"), entradas: v.entradas, saidas: v.saidas }));
 
   const subsRows = (subsRes.data ?? []) as Row[];
   const planAgg = new Map<string, { name: string; subscribers: number; priceBrl: number }>();
@@ -416,7 +419,7 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
   const newList = ((newRes.data ?? []) as Row[]).map((c) => ({
     name: c.name as string,
     phone: (c.phone as string) ?? null,
-    date: new Date(c.created_at as string).toLocaleDateString("pt-BR"),
+    date: formatInSaoPaulo(c.created_at as string, "dd/MM/yyyy"),
   }));
 
   const appointments = apptRes.count ?? 0;
@@ -452,7 +455,7 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
   const recentAppointments: ApptRow[] = apptRows.slice(0, 12).map((a) => {
     const d = new Date(a.start_at as string);
     return {
-      datetime: d.toLocaleString("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+      datetime: formatInSaoPaulo(d, "dd/MM, HH:mm"),
       clientName: clientName.get(a.client_id as string) ?? "Cliente",
       serviceName: serviceName.get(a.service_id as string) ?? "—",
       barberName: barberName.get(a.barber_id as string) ?? "—",
@@ -478,7 +481,7 @@ export async function getBarbershopReport(tenantId: string, from?: Date, to?: Da
     segment: (c.segment as string) ?? "—",
     status: (c.status as string) ?? "—",
     reach: num(c.reach),
-    date: new Date((c.scheduled_at as string) ?? (c.created_at as string)).toLocaleDateString("pt-BR"),
+    date: formatInSaoPaulo((c.scheduled_at as string) ?? (c.created_at as string), "dd/MM/yyyy"),
   }));
 
   // Crescimento vs período anterior.

@@ -2,8 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { Baby, Check, Clock, MessageCircle, NotebookPen, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -98,7 +97,7 @@ export function RequestCard({ req, tenantName = "nossa barbearia" }: { req: Requ
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-body text-text-2 tabular">
-          {format(new Date(req.start_at), "EEE, dd MMM · HH:mm", { locale: ptBR })}
+          {formatInSaoPaulo(req.start_at, "EEE, dd MMM · HH:mm")}
         </span>
         {req.payment_method && (
           <span className="rounded-pill border border-border px-2 py-0.5 text-caption text-text-2">

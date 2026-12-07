@@ -1,3 +1,5 @@
+import { saoPauloDayKey } from "@/lib/datetime";
+
 /**
  * Plano fixo com frequência (#214, story #209). Contrato compartilhado entre o back e as telas.
  * Puro: sem servidor nem banco.
@@ -44,7 +46,7 @@ export const FIXED_ANCHOR_MAX_WEEKS = 12;
 
 /** Data de hoje em São Paulo, no formato AAAA-MM-DD. */
 export function saoPauloToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return saoPauloDayKey(now);
 }
 
 /** true se a âncora (AAAA-MM-DD) passa de 12 semanas depois de hoje (AAAA-MM-DD). */

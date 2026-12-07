@@ -9,6 +9,7 @@ import { ContractDocument } from "./contract-document";
 import { ContractDataFields } from "./contract-data-fields";
 import { ContractPrintButton } from "./contract-print-button";
 import { signContract, updateOwnContractData } from "../actions";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { ACCEPT_TEXT } from "../parties";
 import type { ContractView, ContractDataValue } from "../view";
 
@@ -126,7 +127,7 @@ export function ContractSection({ view, initial }: { view: ContractView; initial
         <div className="flex items-center gap-2">
           <ShieldCheck size={16} className="text-success-strong" />
           <span className="text-caption text-text-2">
-            Assinado eletronicamente{view.signature.signedAt ? ` em ${new Date(view.signature.signedAt).toLocaleDateString("pt-BR")}` : ""}.
+            Assinado eletronicamente{view.signature.signedAt ? ` em ${formatInSaoPaulo(view.signature.signedAt, "dd/MM/yyyy")}` : ""}.
           </span>
         </div>
       ) : (

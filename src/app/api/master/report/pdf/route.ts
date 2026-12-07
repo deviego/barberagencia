@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saoPauloDayRange } from "@/lib/datetime";
 import { getMonthlyReport, getBarbershopReport } from "@/features/platform/report";
 import { authorizeReport } from "../_auth";
 import { waGatewayEnv } from "@/server/wa-env";
@@ -12,8 +13,7 @@ function safeFileName(base: string): string {
 
 function parseDate(s: string | null): Date | undefined {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return undefined;
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d, 0, 0, 0);
+  return saoPauloDayRange(s).start;
 }
 
 /**
@@ -39,8 +39,8 @@ export async function GET(request: Request) {
 
   if (tenant) {
     const from = parseDate(url.searchParams.get("from"));
-    let to = parseDate(url.searchParams.get("to"));
-    if (to) to = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+    const toKey = url.searchParams.get("to");
+    const to = toKey && /^\d{4}-\d{2}-\d{2}$/.test(toKey) ? saoPauloDayRange(toKey).end : undefined;
     const r = await getBarbershopReport(tenant, from, to);
     if (!r) return NextResponse.json({ error: "not_found" }, { status: 404 });
     kind = "barbershop";

@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { addDays, format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { addSaoPauloDays, formatSaoPauloDay, saoPauloDayKey, saoPauloDayRange, saoPauloWeekRange } from "@/lib/datetime";
 import { AgendaBoard } from "@/features/admin/components/agenda-board";
 import { NewAppointmentDrawer } from "@/features/admin/components/new-appointment-drawer";
 import { ScheduleBlocksPanel } from "@/features/admin/components/schedule-blocks-panel";
@@ -15,21 +14,21 @@ export default async function AgendaPage({
 }) {
   const params = await searchParams;
   const view: "day" | "week" = params.view === "week" ? "week" : "day";
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = saoPauloDayKey();
   const dateStr = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : today;
-  const base = new Date(dateStr + "T00:00:00");
 
   let from: Date;
   let to: Date;
   let weekStart: string | undefined;
   if (view === "week") {
-    const ws = addDays(base, -base.getDay()); // inicia no domingo
-    from = ws;
-    to = addDays(ws, 7);
-    weekStart = format(ws, "yyyy-MM-dd");
+    const week = saoPauloWeekRange(dateStr);
+    from = week.start;
+    to = week.end;
+    weekStart = week.startKey;
   } else {
-    from = base;
-    to = addDays(base, 1);
+    const day = saoPauloDayRange(dateStr);
+    from = day.start;
+    to = day.end;
   }
 
   const [barbers, appointments, clients, services, workingHours, slotStep, blocks] = await Promise.all([
@@ -55,12 +54,12 @@ export default async function AgendaPage({
   ).filter((s) => s.active !== false);
 
   const step = view === "week" ? 7 : 1;
-  const prev = format(addDays(base, -step), "yyyy-MM-dd");
-  const next = format(addDays(base, step), "yyyy-MM-dd");
+  const prev = addSaoPauloDays(dateStr, -step);
+  const next = addSaoPauloDays(dateStr, step);
   const label =
     view === "week"
-      ? `${format(from, "dd MMM", { locale: ptBR })} – ${format(addDays(to, -1), "dd MMM", { locale: ptBR })}`
-      : format(base, "EEE, dd MMM", { locale: ptBR });
+      ? `${formatSaoPauloDay(weekStart!, "dd MMM")} – ${formatSaoPauloDay(addSaoPauloDays(weekStart!, 6), "dd MMM")}`
+      : formatSaoPauloDay(dateStr, "EEE, dd MMM");
   const hrefFor = (d: string, v: string) => `/admin/agenda?date=${d}&view=${v}`;
 
   return (

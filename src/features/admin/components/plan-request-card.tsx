@@ -2,8 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { ArrowLeftRight, Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,7 +94,7 @@ export function PlanRequestCard({ req, barbers = [], services = [] }: { req: Pla
           <div>
             <div className="text-body font-semibold text-text">{client?.name ?? "Cliente"}</div>
             <div className="text-caption text-text-muted tabular">
-              {format(new Date(req.created_at), "dd MMM · HH:mm", { locale: ptBR })}
+              {formatInSaoPaulo(req.created_at, "dd MMM · HH:mm")}
             </div>
           </div>
         </div>

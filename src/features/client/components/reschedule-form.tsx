@@ -6,6 +6,7 @@ import { CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { saoPauloDayKey, saoPauloDayRange, saoPauloNowMinutes, saoPauloWeekday } from "@/lib/datetime";
 import { buildDaySlots, blocksToWindows, type SlotWindow } from "@/lib/schedule/slots";
 import { rescheduleAppointment } from "@/features/client/actions";
 
@@ -52,9 +53,10 @@ export function RescheduleForm({
   const slots = useMemo(() => {
     const day = days[dayIdx]?.date;
     if (!day || !barberId) return [];
-    const wd = day.getDay();
+    const dayKey = saoPauloDayKey(day);
+    const wd = saoPauloWeekday(dayKey);
     const now = new Date();
-    const isToday = day.toDateString() === now.toDateString();
+    const isToday = dayKey === saoPauloDayKey(now);
     const windows = workingHours
       .filter((x) => x.barber_id === barberId && x.weekday === wd)
       .map((w) => ({ startMin: w.start_min, endMin: w.end_min }));
@@ -63,7 +65,7 @@ export function RescheduleForm({
       stepMin,
       needMin: durationMin,
       isToday,
-      nowMin: now.getHours() * 60 + now.getMinutes(),
+      nowMin: saoPauloNowMinutes(now),
       blocked,
     });
   }, [days, dayIdx, barberId, workingHours, stepMin, durationMin, blocked]);
@@ -75,10 +77,7 @@ export function RescheduleForm({
       setBlocked([]);
       return;
     }
-    const from = new Date(day);
-    from.setHours(0, 0, 0, 0);
-    const to = new Date(from);
-    to.setDate(to.getDate() + 1);
+    const { start: from, end: to } = saoPauloDayRange(saoPauloDayKey(day));
     const supabase = createSupabaseBrowserClient();
     let alive = true;
     Promise.all([

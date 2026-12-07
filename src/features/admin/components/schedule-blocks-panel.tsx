@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Trash2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatInSaoPaulo } from "@/lib/datetime";
 import { addScheduleBlock, removeScheduleBlock } from "@/features/admin/actions";
 
 interface Block {
@@ -58,7 +59,7 @@ export function ScheduleBlocksPanel({ barbers, blocks }: { barbers: { id: string
     });
   }
 
-  const fmt = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const fmt = (iso: string) => formatInSaoPaulo(iso, "dd/MM, HH:mm");
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">

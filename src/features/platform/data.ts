@@ -1,4 +1,5 @@
 import "server-only";
+import { addSaoPauloMonths, formatSaoPauloDay, saoPauloMonthKey, saoPauloMonthRange } from "@/lib/datetime";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDistributorPlan } from "@/lib/entitlements";
 
@@ -9,16 +10,14 @@ export type Bar = { month: string; value: number; current?: boolean };
 
 /** Últimos 6 meses (inclui o atual), com rótulo curto pt-BR. */
 function last6Months() {
-  const now = new Date();
-  const out: { label: string; year: number; month: number; endMs: number; current: boolean }[] = [];
+  const current = saoPauloMonthKey();
+  const out: { label: string; key: string; endMs: number; current: boolean }[] = [];
   for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const end = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); // início do mês seguinte
+    const key = addSaoPauloMonths(current, -i);
     out.push({
-      label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
-      year: d.getFullYear(),
-      month: d.getMonth(),
-      endMs: end,
+      label: formatSaoPauloDay(`${key}-01`, "MMM").replace(".", ""),
+      key,
+      endMs: saoPauloMonthRange(`${key}-01`).end.getTime(),
       current: i === 0,
     });
   }
@@ -27,8 +26,7 @@ function last6Months() {
 
 function inSameMonth(iso: string | null | undefined, ref = new Date()) {
   if (!iso) return false;
-  const d = new Date(iso);
-  return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth();
+  return saoPauloMonthKey(iso) === saoPauloMonthKey(ref);
 }
 
 function num(v: any) {
@@ -41,8 +39,7 @@ function sumByMonth(rows: Row[], dateField: string, valueField: string): Bar[] {
   const months = last6Months();
   return months.map((m) => {
     const value = rows.reduce((acc, r) => {
-      const d = r[dateField] ? new Date(r[dateField]) : null;
-      if (d && d.getFullYear() === m.year && d.getMonth() === m.month) return acc + num(r[valueField]);
+      if (r[dateField] && saoPauloMonthKey(r[dateField]) === m.key) return acc + num(r[valueField]);
       return acc;
     }, 0);
     return { month: m.label, value, current: m.current };

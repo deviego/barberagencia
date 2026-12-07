@@ -1,5 +1,4 @@
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { formatInSaoPaulo, formatSaoPauloDay, saoPauloDayKey } from "@/lib/datetime";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
 import { formatBRL } from "@/lib/utils";
@@ -26,7 +25,7 @@ export default async function DistributorExtratoPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h3 font-bold text-text">Extrato</h1>
         <span className="rounded-md border border-border px-3 py-2 text-caption text-text-2 capitalize">
-          {format(new Date(), "MMMM yyyy", { locale: ptBR })}
+          {formatSaoPauloDay(saoPauloDayKey(), "MMMM yyyy")}
         </span>
       </div>
 
@@ -67,7 +66,7 @@ export default async function DistributorExtratoPage() {
             {receipts.length === 0 && <p className="text-caption text-text-muted">Nenhuma entrada ainda. As vendas dos pedidos aparecerão aqui.</p>}
             {receipts.map((r, i) => (
               <div key={i} className="flex items-center justify-between rounded-md border border-border-subtle px-3 py-2.5">
-                <span className="text-caption text-text-muted tabular">{format(new Date(r.occurred_at), "dd MMM · HH:mm", { locale: ptBR })}</span>
+                <span className="text-caption text-text-muted tabular">{formatInSaoPaulo(r.occurred_at, "dd MMM · HH:mm")}</span>
                 <div className="flex items-center gap-3">
                   <Badge variant="neutral">{METHOD_LABEL[r.method ?? ""] ?? "Outros"}</Badge>
                   <span className="text-body font-semibold text-success-strong tabular">{formatBRL(r.amount_brl)}</span>
