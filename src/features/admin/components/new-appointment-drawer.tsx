@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { showErrorToast } from "@/components/ui/error-toast";
 import { Label } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -38,7 +38,6 @@ export function NewAppointmentDrawer({
   workingHours: WorkingHour[];
   stepMin?: number;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -218,9 +217,12 @@ export function NewAppointmentDrawer({
         setClientQuery("");
         setChildId(null);
         setTime(null);
-        setExtraClients([]); // o refresh traz o cliente novo pela prop
-        router.refresh();
-      } else setError(res.error);
+        setExtraClients([]); // a ação já revalida a agenda
+      } else {
+        const msg = res.error ?? "Não foi possível salvar o agendamento. Tente de novo.";
+        setError(msg);
+        showErrorToast(msg);
+      }
     });
   }
 

@@ -32,6 +32,7 @@ import {
   notifyServiceAdded,
   notifyInvite,
 } from "@/server/notifications/notify";
+import { deferSideEffect } from "@/server/defer";
 import { checkLimit, guardNewSubscriber } from "@/lib/plan/effective";
 import { assertSlotFree } from "@/lib/schedule/occupancy";
 
@@ -47,16 +48,10 @@ async function setStatus(
   return { ok: !error, error: error?.message };
 }
 
-/** Aceitar solicitação → CONFIRMED + avisa o cliente por e-mail (se configurado). */
+/** Aceitar solicitação → CONFIRMED + avisa o cliente (WhatsApp/e-mail) depois da resposta. */
 export async function acceptAppointment(id: string) {
   const res = await setStatus(id, "CONFIRMED");
-  if (res.ok) {
-    try {
-      await notifyAppointmentConfirmed(id);
-    } catch {
-      /* não bloqueia a confirmação se a notificação falhar */
-    }
-  }
+  if (res.ok) deferSideEffect(() => notifyAppointmentConfirmed(id));
   return res;
 }
 
@@ -89,40 +84,57 @@ export interface SaleItemInput {
   qty: number;
 }
 
-/** POS: registra venda (payment + sale + itens + lançamento financeiro). */
-export async function createSale(input: { clientId: string | null; method: string; items: SaleItemInput[] }) {
+type SaleClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+/**
+ * payment → sale, e em seguida itens + lançamento financeiro juntos.
+ * Itens e financeiro não dependem um do outro; se um falhar, o outro ainda grava
+ * (o fluxo anterior também não abortava a comanda nesses dois inserts).
+ */
+async function insertPaidSale(
+  supabase: SaleClient,
+  tenantId: string,
+  input: { clientId: string | null; method: string; items: SaleItemInput[] }
+) {
   if (!input.items.length) return { ok: false as const, error: "Nenhum item" };
-  const supabase = await createSupabaseServerClient();
-  const user = await getSessionUser();
-  if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
   const total = input.items.reduce((s, i) => s + i.priceBRL * i.qty, 0);
 
   const { data: payment, error: perr } = await supabase
     .from("payments")
-    .insert({ tenant_id: user.tenantId, client_id: input.clientId, method: input.method, amount_brl: total, status: "PAID" })
+    .insert({ tenant_id: tenantId, client_id: input.clientId, method: input.method, amount_brl: total, status: "PAID" })
     .select("id")
     .single();
-  if (perr) return { ok: false as const, error: perr.message };
+  if (perr || !payment) return { ok: false as const, error: "Não foi possível lançar o pagamento. Tente de novo." };
 
   const { data: sale, error: serr } = await supabase
     .from("sales")
-    .insert({ tenant_id: user.tenantId, client_id: input.clientId, total_brl: total, payment_id: payment.id })
+    .insert({ tenant_id: tenantId, client_id: input.clientId, total_brl: total, payment_id: payment.id })
     .select("id")
     .single();
-  if (serr) return { ok: false as const, error: serr.message };
+  if (serr || !sale) return { ok: false as const, error: "Não foi possível lançar a venda. Tente de novo." };
 
-  await supabase.from("sale_items").insert(
-    input.items.map((i) => ({ sale_id: sale.id, kind: i.kind, ref_id: i.refId, name: i.name, price_brl: i.priceBRL, qty: i.qty }))
-  );
-  await supabase.from("financial_entries").insert({
-    tenant_id: user.tenantId,
-    type: "REVENUE",
-    amount_brl: total,
-    method: input.method,
-    ref_client: input.clientId,
-    ref_kind: "sale",
-  });
+  await Promise.all([
+    supabase.from("sale_items").insert(
+      input.items.map((i) => ({ sale_id: sale.id, kind: i.kind, ref_id: i.refId, name: i.name, price_brl: i.priceBRL, qty: i.qty }))
+    ),
+    supabase.from("financial_entries").insert({
+      tenant_id: tenantId,
+      type: "REVENUE",
+      amount_brl: total,
+      method: input.method,
+      ref_client: input.clientId,
+      ref_kind: "sale",
+    }),
+  ]);
+  return { ok: true as const };
+}
 
+/** POS: registra venda (payment + sale + itens + lançamento financeiro). */
+export async function createSale(input: { clientId: string | null; method: string; items: SaleItemInput[] }) {
+  const [supabase, user] = await Promise.all([createSupabaseServerClient(), getSessionUser()]);
+  if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
+  const res = await insertPaidSale(supabase, user.tenantId, input);
+  if (!res.ok) return res;
   revalidatePath("/admin");
   revalidatePath("/admin/financeiro");
   return { ok: true as const };
@@ -183,21 +195,18 @@ export async function createInvite(values: { name?: string; phone?: string; emai
     }
   }
 
-  // Dispara o convite (WhatsApp/e-mail) com o link do portal.
-  try {
-    const link = `${await getRequestOrigin()}/convite/${token}`;
+  // Convite (WhatsApp/e-mail) depois da resposta — o admin já recebe o link para copiar.
+  const origin = await getRequestOrigin();
+  const tenantId = user.tenantId;
+  const invite = {
+    name: values.name ?? null,
+    phone: values.phone ?? null,
+    email: values.email ?? null,
+  };
+  deferSideEffect(async () => {
     const tenant = await getCurrentTenant();
-    await notifyInvite({
-      name: values.name ?? null,
-      phone: values.phone ?? null,
-      email: values.email ?? null,
-      tenantName: tenant.name,
-      tenantId: user.tenantId,
-      link,
-    });
-  } catch {
-    /* notificação não deve quebrar o fluxo (admin ainda tem o link/Copiar) */
-  }
+    await notifyInvite({ ...invite, tenantName: tenant.name, tenantId, link: `${origin}/convite/${token}` });
+  });
   revalidatePath("/admin/clientes");
   return { ok: true as const, token };
 }
@@ -338,20 +347,6 @@ function fixedPlanError(message: string): string {
   if (message.includes("FIXED_ANCHOR_PAST")) return FIXED_PLAN_MESSAGES.anchorPast;
   return message;
 }
-/** Próximo horário fixo gerado (ISO) para mostrar "Próximo: 08/12". */
-async function nextFixedAt(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, clientId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from("appointments")
-    .select("start_at")
-    .eq("client_id", clientId)
-    .eq("consumed_from_plan", true)
-    .gt("start_at", new Date().toISOString())
-    .neq("status", "CANCELLED")
-    .order("start_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  return (data?.start_at as string | undefined) ?? null;
-}
 
 /** Ativa uma assinatura de HORÁRIO FIXO — o admin define dia/hora/barbeiro/serviço e o
  *  sistema reserva/agenda os cortes semanais. */
@@ -378,15 +373,11 @@ export async function activateFixedPlan(
     p_anchor_date: args.anchorDate,
   });
   if (error) return { ok: false as const, error: fixedPlanError(error.message) };
-  try {
-    await notifyPlanSubscribed(clientId, comboPlanId);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  deferSideEffect(() => notifyPlanSubscribed(clientId, comboPlanId));
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
-  return { ok: true as const, nextAt: await nextFixedAt(supabase, clientId) };
+  return { ok: true as const };
 }
 
 /** Reposição manual de um corte do plano fixo (o admin decide em caso de falta). */
@@ -443,11 +434,7 @@ export async function removeFixedCut(clientId: string) {
 
   // Sincroniza o contador de "reservados" (saldo_cortes).
   await supabase.rpc("ensure_fixed_reservations", { p_client_id: clientId });
-  try {
-    await notifyAppointmentCancelled(target);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  deferSideEffect(() => notifyAppointmentCancelled(target));
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
@@ -513,7 +500,7 @@ export async function changeFixedPlanSlot(clientId: string, input: FixedSlotInpu
   if (error) return { ok: false as const, error: fixedPlanError(error.message) };
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agenda");
-  return { ok: true as const, nextAt: await nextFixedAt(supabase, clientId) };
+  return { ok: true as const };
 }
 
 /** Cria um cliente rápido (admin) para agendar na hora. Retorna id + nome.
@@ -598,11 +585,7 @@ export async function cancelClientSubscription(clientId: string) {
   if (error) return { ok: false as const, error: error.message };
   // Cancela as reservas futuras do plano (relevante para planos fixos).
   await supabase.rpc("cancel_future_plan_appointments", { p_client_id: clientId });
-  try {
-    await notifyPlanCancelled(clientId);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  deferSideEffect(() => notifyPlanCancelled(clientId));
   revalidatePath("/admin/clientes");
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
@@ -699,7 +682,7 @@ export async function registerWithdrawal(amountBRL: number, note?: string) {
     ref_kind: "withdrawal",
     note: note ?? null,
   });
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: "Não foi possível registrar o saque. Tente de novo." };
   revalidatePath("/admin/financeiro");
   return { ok: true as const };
 }
@@ -717,14 +700,19 @@ export async function createAppointmentAdmin(input: {
   if (!input.clientId || !input.startAt) return { ok: false as const, error: "Dados incompletos" };
   const gate = await checkLimit("appointments.monthly");
   if (!gate.allowed) return { ok: false as const, error: gate.message, blocked: gate };
-  const supabase = await createSupabaseServerClient();
-  const user = await getSessionUser();
+  const [supabase, user] = await Promise.all([createSupabaseServerClient(), getSessionUser()]);
   if (!user?.tenantId) return { ok: false as const, error: "Sem tenant" };
 
   let needMin = 30;
+  let svc: { name: string; price_brl: number; duration_min: number | null } | null = null;
   if (!input.usePlan && input.serviceId) {
-    const { data: svcDur } = await supabase.from("services").select("duration_min").eq("id", input.serviceId).maybeSingle();
-    if (svcDur?.duration_min) needMin = Number(svcDur.duration_min);
+    const { data: svcRow } = await supabase
+      .from("services")
+      .select("name, price_brl, duration_min")
+      .eq("id", input.serviceId)
+      .maybeSingle();
+    svc = svcRow;
+    if (svc?.duration_min) needMin = Number(svc.duration_min);
   }
   if (input.barberId) {
     const fit = await assertSlotFree(supabase, input.barberId, input.startAt, needMin);
@@ -750,25 +738,19 @@ export async function createAppointmentAdmin(input: {
 
   // Lança o serviço agendado como item base da comanda (senão o Pedido fica zerado).
   // No corte do plano (usePlan) não há serviço avulso → a comanda segue coberta/R$ 0.
-  if (!input.usePlan && input.serviceId) {
-    const { data: svc } = await supabase
-      .from("services")
-      .select("name, price_brl, duration_min")
-      .eq("id", input.serviceId)
-      .maybeSingle();
-    if (svc) {
-      await supabase.from("appointment_items").insert({
-        appointment_id: data.id,
-        tenant_id: user.tenantId,
-        kind: "service",
-        ref_id: input.serviceId,
-        name: svc.name,
-        price_brl: svc.price_brl,
-        qty: 1,
-        duration_min: svc.duration_min ?? 0,
-        covered_by_plan: false,
-      });
-    }
+  // O serviço já foi lido acima (duração do encaixe) — não busca de novo.
+  if (!input.usePlan && input.serviceId && svc) {
+    await supabase.from("appointment_items").insert({
+      appointment_id: data.id,
+      tenant_id: user.tenantId,
+      kind: "service",
+      ref_id: input.serviceId,
+      name: svc.name,
+      price_brl: svc.price_brl,
+      qty: 1,
+      duration_min: svc.duration_min ?? 0,
+      covered_by_plan: false,
+    });
   }
 
   if (input.usePlan) {
@@ -778,12 +760,8 @@ export async function createAppointmentAdmin(input: {
       return { ok: false as const, error: rpcErr.message };
     }
   }
-  // Agendamento do admin nasce confirmado → avisa o cliente (WhatsApp/e-mail).
-  try {
-    await notifyAppointmentConfirmed(data.id as string);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  // Agendamento do admin nasce confirmado → avisa o cliente (WhatsApp/e-mail) depois da resposta.
+  deferSideEffect(() => notifyAppointmentConfirmed(data.id as string));
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
   return { ok: true as const };
@@ -807,20 +785,12 @@ export async function approvePlanRequest(id: string) {
       p_combo_plan_id: req.combo_plan_id,
     });
     if (error) return { ok: false as const, error: error.message };
-    try {
-      await notifyPlanSubscribed(req.client_id, req.combo_plan_id);
-    } catch {
-      /* notificação não deve quebrar o fluxo */
-    }
+    deferSideEffect(() => notifyPlanSubscribed(req.client_id, req.combo_plan_id));
   } else if (req.type === "CANCEL") {
     // Cancela o plano e, se for fixo, as reservas futuras dele, na mesma transação (schema-59).
     const { error } = await supabase.rpc("cancel_client_plan", { p_client_id: req.client_id });
     if (error) return { ok: false as const, error: error.message };
-    try {
-      await notifyPlanCancelled(req.client_id);
-    } catch {
-      /* notificação não deve quebrar o fluxo */
-    }
+    deferSideEffect(() => notifyPlanCancelled(req.client_id));
   }
 
   await supabase
@@ -862,11 +832,7 @@ export async function approveFixedPlanRequest(
     p_anchor_date: args.anchorDate,
   });
   if (error) return { ok: false as const, error: fixedPlanError(error.message) };
-  try {
-    await notifyPlanSubscribed(req.client_id, req.combo_plan_id);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  deferSideEffect(() => notifyPlanSubscribed(req.client_id, req.combo_plan_id));
   await supabase
     .from("plan_requests")
     .update({ status: "APPROVED", resolved_at: new Date().toISOString() })
@@ -874,7 +840,7 @@ export async function approveFixedPlanRequest(
   revalidatePath("/admin/solicitacoes");
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
-  return { ok: true as const, nextAt: await nextFixedAt(supabase, req.client_id) };
+  return { ok: true as const };
 }
 
 /** Recusa um pedido de plano (nada muda no plano). */
@@ -892,11 +858,7 @@ export async function rejectPlanRequest(id: string) {
     .eq("id", id)
     .eq("status", "PENDING");
   if (error) return { ok: false as const, error: error.message };
-  try {
-    await notifyPlanRejected(req.client_id, req.combo_plan_id, req.type);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  deferSideEffect(() => notifyPlanRejected(req.client_id, req.combo_plan_id, req.type));
   revalidatePath("/admin/solicitacoes");
   revalidatePath("/admin");
   return { ok: true as const };
@@ -1087,33 +1049,29 @@ export async function cancelReservation(id: string) {
     .update({ status: "CANCELLED" })
     .eq("id", id);
   if (error) return { ok: false as const, error: error.message };
-  try {
-    await notifyReservationCancelled(id);
-  } catch {
-    /* notificação não deve quebrar o fluxo */
-  }
+  deferSideEffect(() => notifyReservationCancelled(id));
   revalidatePath("/admin/solicitacoes");
   revalidatePath("/admin");
   return { ok: true as const };
 }
 
-/** Inicia o atendimento (comanda) — dispara o cronômetro e avisa o cliente. */
-export async function startService(id: string) {
+/**
+ * Inicia o atendimento (comanda) — dispara o cronômetro e avisa o cliente depois da resposta.
+ * `revalidate: false` quando a tela seguinte é outra rota (a agenda não precisa ser refeita antes do push).
+ */
+export async function startService(id: string, opts?: { revalidate?: boolean }) {
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("appointments")
     .update({ service_started_at: new Date().toISOString() })
     .eq("id", id);
-  if (!error) {
-    try {
-      await notifyServiceStarted(id);
-    } catch {
-      /* não bloqueia o início se a notificação falhar */
-    }
+  if (error) return { ok: false as const, error: "Não foi possível iniciar o atendimento. Tente de novo." };
+  deferSideEffect(() => notifyServiceStarted(id));
+  if (opts?.revalidate !== false) {
+    revalidatePath("/admin/pedidos");
+    revalidatePath("/admin/agenda");
   }
-  revalidatePath("/admin/pedidos");
-  revalidatePath("/admin/agenda");
-  return { ok: !error, error: error?.message };
+  return { ok: true as const };
 }
 
 /** Adiciona um item (serviço/produto) à comanda durante o atendimento. */
@@ -1136,28 +1094,26 @@ export async function addComandaItem(
     covered_by_plan: false,
     added_later: true,
   });
-  if (!error) {
-    try {
-      await notifyServiceAdded(appointmentId, {
-        kind: item.kind,
-        name: item.name,
-        qty: item.qty,
-        priceBRL: item.priceBRL,
-      });
-    } catch {
-      /* notificação não deve quebrar o fluxo */
-    }
-  }
+  if (error) return { ok: false as const, error: "Não foi possível adicionar o item. Tente de novo." };
+  deferSideEffect(() =>
+    notifyServiceAdded(appointmentId, {
+      kind: item.kind,
+      name: item.name,
+      qty: item.qty,
+      priceBRL: item.priceBRL,
+    })
+  );
   revalidatePath("/admin/pedidos");
-  return { ok: !error, error: error?.message };
+  return { ok: true as const };
 }
 
 /** Remove um item da comanda. */
 export async function removeComandaItem(itemId: string) {
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.from("appointment_items").delete().eq("id", itemId);
+  if (error) return { ok: false as const, error: "Não foi possível remover o item. Tente de novo." };
   revalidatePath("/admin/pedidos");
-  return { ok: !error, error: error?.message };
+  return { ok: true as const };
 }
 
 /** Finaliza a comanda: lança o total (exceto o coberto pelo plano) no financeiro e marca Atendido. */
@@ -1165,7 +1121,7 @@ export async function finalizeComanda(appointmentId: string, method: string) {
   const supabase = await createSupabaseServerClient();
   const { data: appt } = await supabase
     .from("appointments")
-    .select("client_id, appointment_items(kind, ref_id, name, price_brl, qty, covered_by_plan)")
+    .select("tenant_id, client_id, appointment_items(kind, ref_id, name, price_brl, qty, covered_by_plan)")
     .eq("id", appointmentId)
     .maybeSingle();
   if (!appt) return { ok: false as const, error: "Comanda não encontrada" };
@@ -1174,7 +1130,8 @@ export async function finalizeComanda(appointmentId: string, method: string) {
   const total = items.reduce((s, i) => s + Number(i.price_brl) * i.qty, 0);
 
   if (total > 0) {
-    const res = await createSale({
+    // Mesma venda do caixa, sem um segundo getUser: o tenant já está na comanda.
+    const res = await insertPaidSale(supabase, appt.tenant_id as string, {
       clientId: (appt.client_id as string) ?? null,
       method,
       items: items.map((i) => ({
@@ -1192,13 +1149,9 @@ export async function finalizeComanda(appointmentId: string, method: string) {
     .from("appointments")
     .update({ status: "DONE", service_ended_at: new Date().toISOString() })
     .eq("id", appointmentId);
-  if (error) return { ok: false as const, error: error.message };
+  if (error) return { ok: false as const, error: "Não foi possível finalizar a comanda. Tente de novo." };
 
-  try {
-    await notifyServiceFinished(appointmentId);
-  } catch {
-    /* não bloqueia o fechamento se a notificação falhar */
-  }
+  deferSideEffect(() => notifyServiceFinished(appointmentId));
 
   revalidatePath("/admin/pedidos");
   revalidatePath("/admin/agenda");
@@ -1219,22 +1172,14 @@ export async function updateClientAvatar(clientId: string, avatarUrl: string) {
 /** Cancelar (admin) — devolve o corte ao saldo se era do plano. */
 export async function adminCancelAppointment(id: string) {
   const supabase = await createSupabaseServerClient();
-  const { data: appt } = await supabase
-    .from("appointments")
-    .select("client_id, consumed_from_plan")
-    .eq("id", id)
-    .maybeSingle();
-  const { error } = await supabase.from("appointments").update({ status: "CANCELLED" }).eq("id", id);
+  const [{ data: appt }, { error }] = await Promise.all([
+    supabase.from("appointments").select("client_id, consumed_from_plan").eq("id", id).maybeSingle(),
+    supabase.from("appointments").update({ status: "CANCELLED" }).eq("id", id),
+  ]);
   if (!error && appt?.consumed_from_plan) {
     await supabase.rpc("return_cut", { p_client_id: appt.client_id });
   }
-  if (!error) {
-    try {
-      await notifyAppointmentCancelled(id);
-    } catch {
-      /* notificação não deve quebrar o fluxo */
-    }
-  }
+  if (!error) deferSideEffect(() => notifyAppointmentCancelled(id));
   revalidatePath("/admin/agenda");
   revalidatePath("/admin");
   return { ok: !error, error: error?.message };

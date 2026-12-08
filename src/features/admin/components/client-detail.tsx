@@ -5,6 +5,7 @@ import { formatInSaoPaulo } from "@/lib/datetime";
 import { Baby, Check, Copy, Loader2, MessageCircle, Plus, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { Input, Label } from "@/components/ui/input";
 import { AvatarUpload } from "@/components/avatar-upload";
 import { addFixedMakeup, adjustClientCuts, adminAddChild, cancelClientSubscription, changeFixedPlanSlot, fetchClientDetail, reinviteClient, removeFixedCut, updateClientAvatar } from "@/features/admin/actions";
@@ -162,13 +163,26 @@ export function ClientDetail({ clientId }: { clientId: string }) {
   }
 
   function saveSlot() {
+    if (pending || !data?.sub) return;
     setErr(null);
+    const prev = data;
+    const startMin = timeToMin(slot.time);
+    setData({
+      ...data,
+      sub: { ...data.sub, fixed_weekday: slot.weekday, fixed_start_min: startMin, fixed_barber_id: slot.barberId },
+    });
+    setSlotOpen(false);
     startTransition(async () => {
-      const res = await changeFixedPlanSlot(clientId, { weekday: slot.weekday, startMin: timeToMin(slot.time), barberId: slot.barberId });
-      if (res.ok) {
-        setSlotOpen(false);
-        reload();
-      } else setErr(res.error);
+      const res = await changeFixedPlanSlot(clientId, { weekday: slot.weekday, startMin, barberId: slot.barberId });
+      if (!res.ok) {
+        setData(prev);
+        setSlotOpen(true);
+        const msg = userFacingError(res.error, "Não foi possível salvar o horário. Tente de novo.");
+        setErr(msg);
+        showErrorToast(msg);
+        return;
+      }
+      reload();
     });
   }
 

@@ -106,25 +106,30 @@ export async function setQueueEntryBarber(entryId: string, barberId: string | nu
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: entry, error: entryErr } = await supabase
-    .from("queue_entries")
-    .select("id, tenant_id, status")
-    .eq("id", entryId)
-    .eq("tenant_id", user.tenantId)
-    .maybeSingle();
-  if (entryErr) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
+  // A senha e o barbeiro são da mesma barbearia da sessão — as duas leituras não dependem uma da outra.
+  const [{ data: entry, error: entryErr }, barberRes] = await Promise.all([
+    supabase
+      .from("queue_entries")
+      .select("id, tenant_id, status")
+      .eq("id", entryId)
+      .eq("tenant_id", user.tenantId)
+      .maybeSingle(),
+    barberId
+      ? supabase
+          .from("barbers")
+          .select("id, accepts_queue")
+          .eq("id", barberId)
+          .eq("tenant_id", user.tenantId)
+          .eq("active", true)
+          .maybeSingle()
+      : Promise.resolve(null),
+  ]);
+  if (entryErr || barberRes?.error) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
   if (!entry) return { ok: false as const, error: "Senha não encontrada." };
   if (entry.status !== "WAITING") return { ok: false as const, error: "Esta senha não está mais aguardando." };
 
   if (barberId) {
-    const { data: barber, error: barberErr } = await supabase
-      .from("barbers")
-      .select("id, accepts_queue")
-      .eq("id", barberId)
-      .eq("tenant_id", entry.tenant_id as string)
-      .eq("active", true)
-      .maybeSingle();
-    if (barberErr) return { ok: false as const, error: "Não foi possível salvar. Tente de novo." };
+    const barber = barberRes?.data;
     if (!barber) return { ok: false as const, error: "Barbeiro não encontrado." };
     // Mesma regra do totem e da fila rápida: só quem atende a fila (decisão do Alicerce, #212).
     if (barber.accepts_queue !== true) return { ok: false as const, error: "Este barbeiro não atende a fila." };

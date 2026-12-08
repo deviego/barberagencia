@@ -1,13 +1,19 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Play, Check, X, Bell, Scissors } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { callQueue, startQueue, finishQueue, removeQueue, setQueueEntryBarber } from "../actions";
 import type { AdminQueueItem } from "../data";
+import { applyFilaOp, type FilaOp } from "../optimistic";
+
+function reduceFila(list: AdminQueueItem[], op: FilaOp) {
+  return applyFilaOp(list, op);
+}
 
 type BarberOpt = { id: string; name: string };
 /** "call": escolher o barbeiro e iniciar o atendimento. "barber": só salvar o barbeiro. */
@@ -25,8 +31,10 @@ const selectCls =
 export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers: BarberOpt[] }) {
   const router = useRouter();
   const [pending, startT] = useTransition();
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<{ id: string; msg: string } | null>(null);
+  const [optimistic, apply] = useOptimistic(items, reduceFila);
 
   // Atualiza a fila periodicamente (novas senhas entram sozinhas). Pausa com a escolha aberta
   // para o select não perder o valor no meio da escolha.
@@ -36,13 +44,22 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
     return () => clearInterval(t);
   }, [router, panel]);
 
-  function run(id: string, fn: () => Promise<ActionResult>, onOk?: () => void) {
+  function run(id: string, fn: () => Promise<ActionResult>, op?: FilaOp, opts?: { closePanel?: boolean }) {
+    if (pending) return;
     setError(null);
+    setBusyId(id);
+    const panelWas = panel;
+    if (opts?.closePanel) setPanel(null);
     startT(async () => {
+      if (op) apply(op);
       const res = await fn();
-      if (res && res.ok === false) setError({ id, msg: res.error ?? "Não deu certo. Tente de novo." });
-      else onOk?.();
-      router.refresh();
+      setBusyId(null);
+      if (res && res.ok === false) {
+        if (opts?.closePanel) setPanel(panelWas);
+        const msg = userFacingError(res.error, "Não deu certo. Tente de novo.");
+        setError({ id, msg });
+        showErrorToast(msg);
+      }
     });
   }
 
@@ -53,7 +70,7 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
     setPanel({ id: it.id, mode, barberId: pre });
   }
 
-  if (items.length === 0) {
+  if (optimistic.length === 0) {
     return (
       <p className="rounded-lg border border-border-subtle px-4 py-10 text-center text-caption text-text-muted">
         Ninguém na fila agora.
@@ -63,7 +80,7 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
 
   return (
     <div className="flex flex-col gap-2">
-      {items.map((it) => {
+      {optimistic.map((it) => {
         const isOpen = panel?.id === it.id && it.status === "WAITING";
         const rowError = error?.id === it.id ? error.msg : null;
         return (
@@ -101,6 +118,7 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
                     size="sm"
                     variant="outline"
                     onClick={() => run(it.id, () => callQueue(it.id))}
+                    loading={pending && busyId === it.id}
                     disabled={pending}
                   >
                     <Bell size={14} /> Avisar na TV
@@ -110,14 +128,21 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
                     size="sm"
                     variant="outline"
                     aria-label={`Remover a senha #${it.ticket} da fila`}
-                    onClick={() => run(it.id, () => removeQueue(it.id))}
+                    onClick={() => run(it.id, () => removeQueue(it.id), { type: "remove", id: it.id })}
+                    loading={pending && busyId === it.id}
                     disabled={pending}
                   >
                     <X size={14} />
                   </Button>
                 </div>
               ) : (
-                <Button className="h-11" size="sm" onClick={() => run(it.id, () => finishQueue(it.id))} loading={pending}>
+                <Button
+                  className="h-11"
+                  size="sm"
+                  onClick={() => run(it.id, () => finishQueue(it.id), { type: "finish", id: it.id })}
+                  loading={pending && busyId === it.id}
+                  disabled={pending}
+                >
                   <Check size={14} /> Concluir
                 </Button>
               )}
@@ -155,9 +180,20 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
                     <Button
                       className="h-11"
                       loading={pending}
-                      onClick={() =>
-                        run(it.id, () => startQueue(it.id, { barberId: panel.barberId || null }), () => setPanel(null))
-                      }
+                      onClick={() => {
+                        const barberId = panel.barberId || null;
+                        run(
+                          it.id,
+                          () => startQueue(it.id, { barberId }),
+                          {
+                            type: "start",
+                            id: it.id,
+                            barberId,
+                            barberName: barberId ? (barbers.find((b) => b.id === barberId)?.name ?? null) : null,
+                          },
+                          { closePanel: true }
+                        );
+                      }}
                     >
                       <Play size={14} /> Chamar
                     </Button>
@@ -166,9 +202,20 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
                       <Button
                         className="h-11"
                         loading={pending}
-                        onClick={() =>
-                          run(it.id, () => setQueueEntryBarber(it.id, panel.barberId || null), () => setPanel(null))
-                        }
+                        onClick={() => {
+                          const barberId = panel.barberId || null;
+                          run(
+                            it.id,
+                            () => setQueueEntryBarber(it.id, barberId),
+                            {
+                              type: "barber",
+                              id: it.id,
+                              barberId,
+                              barberName: barberId ? (barbers.find((b) => b.id === barberId)?.name ?? null) : null,
+                            },
+                            { closePanel: true }
+                          );
+                        }}
                       >
                         <Check size={14} /> Salvar barbeiro
                       </Button>

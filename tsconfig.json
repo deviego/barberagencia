@@ -19,5 +19,10 @@
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "src/features/integrations/marcflow-barbearia.test.ts"]
+  "exclude": [
+    "node_modules",
+    "src/features/integrations/marcflow-barbearia.test.ts",
+    "src/features/admin/optimistic.test.ts",
+    "src/features/queue/optimistic.test.ts"
+  ]
 }

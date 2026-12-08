@@ -45,20 +45,23 @@ export async function assertSlotFree(
   const start = new Date(startAt);
   const { start: from, end: to } = saoPauloDayRange(saoPauloDayKey(start));
   const need = needMin > 0 ? needMin : 30;
-  const occupied = await loadOccupiedWindows(
-    supabase,
-    barberId,
-    from.toISOString(),
-    to.toISOString(),
-    start,
-    excludeAppointmentId
-  );
-  // Também recusa folga pontual no start (blocked_ranges com instante).
-  const { data: pointBlocks } = await supabase.rpc("blocked_ranges", {
-    p_barber_id: barberId,
-    p_from: startAt,
-    p_to: new Date(start.getTime() + 1000).toISOString(),
-  });
+  // Dia inteiro e o instante do horário são independentes — uma ida só ao banco.
+  const [occupied, point] = await Promise.all([
+    loadOccupiedWindows(
+      supabase,
+      barberId,
+      from.toISOString(),
+      to.toISOString(),
+      start,
+      excludeAppointmentId
+    ),
+    supabase.rpc("blocked_ranges", {
+      p_barber_id: barberId,
+      p_from: startAt,
+      p_to: new Date(start.getTime() + 1000).toISOString(),
+    }),
+  ]);
+  const pointBlocks = point.data;
   if (Array.isArray(pointBlocks) && pointBlocks.length > 0) {
     return { ok: false, error: "Esse horário está bloqueado na agenda." };
   }

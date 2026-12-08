@@ -1,29 +1,33 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { Input, Label } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { registerWithdrawal } from "@/features/admin/actions";
 
 export function WithdrawButton() {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [pending, startTransition] = useTransition();
 
   function submit() {
+    if (pending) return;
     const value = Number(amount.replace(",", "."));
     if (!value || value <= 0) return;
+    setOpen(false);
     startTransition(async () => {
-      await registerWithdrawal(value, note || undefined);
-      setOpen(false);
+      const res = await registerWithdrawal(value, note || undefined);
+      if (!res.ok) {
+        setOpen(true);
+        showErrorToast(userFacingError(res.error, "Não foi possível registrar o saque. Tente de novo."));
+        return;
+      }
       setAmount("");
       setNote("");
-      router.refresh();
     });
   }
 

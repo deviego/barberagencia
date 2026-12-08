@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Check, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { Drawer } from "@/components/ui/drawer";
 import { ClientPicker } from "@/features/admin/components/client-picker";
 import { formatBRL, cn } from "@/lib/utils";
@@ -30,7 +30,6 @@ export function PosButton({
   clients: ClientOpt[];
   variant?: "primary" | "outline";
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState(false);
@@ -57,6 +56,7 @@ export function PosButton({
     setError(null);
   }
   function submit() {
+    if (pending || total === 0) return;
     setError(null);
     const items: SaleItemInput[] = Object.entries(picked).map(([id, v]) => ({
       kind: v.kind,
@@ -65,12 +65,15 @@ export function PosButton({
       priceBRL: v.price,
       qty: 1,
     }));
+    setDone(true);
     startTransition(async () => {
       const res = await createSale({ clientId: clientId || null, method, items });
-      if (res.ok) {
-        setDone(true);
-        router.refresh();
-      } else setError(res.error);
+      if (!res.ok) {
+        setDone(false);
+        const msg = userFacingError(res.error, "Não foi possível lançar a venda. Tente de novo.");
+        setError(msg);
+        showErrorToast(msg);
+      }
     });
   }
 
@@ -94,7 +97,7 @@ export function PosButton({
               Lançar venda · {formatBRL(total)}
             </Button>
           ) : (
-            <Button variant="secondary" className="w-full" onClick={reset}>
+            <Button variant="secondary" className="w-full" disabled={pending} onClick={reset}>
               Nova venda
             </Button>
           )
