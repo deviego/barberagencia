@@ -1,15 +1,20 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useOptimistic, useState, useTransition } from "react";
 import { formatInSaoPaulo } from "@/lib/datetime";
 import { Baby, NotebookPen, Play, Plus, Trash2, Scissors, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
 import { ServiceTimer } from "@/components/service-timer";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { formatBRL, cn } from "@/lib/utils";
 import { startService, addComandaItem, removeComandaItem, finalizeComanda } from "@/features/admin/actions";
+import { applyComandaOp, type ComandaOp } from "@/features/admin/optimistic";
+
+function reduceComandas(list: Comanda[], op: ComandaOp) {
+  return applyComandaOp(list, op);
+}
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
   if (!rel) return null;
@@ -69,33 +74,41 @@ export function ComandaPanel({
   products: Product[];
   initialOpenId?: string | null;
 }) {
-  const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(
     initialOpenId && comandas.some((c) => c.id === initialOpenId) ? initialOpenId : null
   );
   const [method, setMethod] = useState("PIX");
   const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [optimistic, apply] = useOptimistic(comandas, reduceComandas);
 
-  const selected = comandas.find((c) => c.id === selectedId) ?? null;
+  const selected = optimistic.find((c) => c.id === selectedId) ?? null;
 
-  function run(fn: () => Promise<{ ok: boolean; error?: string }>) {
+  function run(op: ComandaOp, fn: () => Promise<{ ok: boolean; error?: string }>, fallback: string) {
+    if (pending) return;
     setError(null);
+    setBusy(op.type);
     startTransition(async () => {
+      apply(op);
       const res = await fn();
-      if (!res.ok) setError(res.error ?? "Erro");
-      router.refresh();
+      setBusy(null);
+      if (!res.ok) {
+        const msg = userFacingError(res.error, fallback);
+        setError(msg);
+        showErrorToast(msg);
+      }
     });
   }
 
-  const active = comandas.filter((c) => c.status !== "DONE");
-  const done = comandas.filter((c) => c.status === "DONE");
+  const active = optimistic.filter((c) => c.status !== "DONE");
+  const done = optimistic.filter((c) => c.status === "DONE");
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-h3 font-bold text-text">Pedidos de hoje</h1>
 
-      {comandas.length === 0 && (
+      {optimistic.length === 0 && (
         <p className="rounded-lg border border-dashed border-border bg-surface p-10 text-center text-text-muted">
           Nenhum atendimento confirmado para hoje.
         </p>
@@ -172,12 +185,34 @@ export function ComandaPanel({
                     </button>
                   ))}
                 </div>
-                <Button className="w-full" loading={pending} onClick={() => run(() => finalizeComanda(selected.id, method))}>
+                <Button
+                  className="w-full"
+                  loading={pending && busy === "finish"}
+                  disabled={pending}
+                  onClick={() =>
+                    run(
+                      { type: "finish", id: selected.id, at: new Date().toISOString(), method },
+                      () => finalizeComanda(selected.id, method),
+                      "Não foi possível finalizar a comanda. Tente de novo."
+                    )
+                  }
+                >
                   Finalizar e lançar {formatBRL(totalOf(selected))}
                 </Button>
               </div>
             ) : (
-              <Button className="w-full" loading={pending} onClick={() => run(() => startService(selected.id))}>
+              <Button
+                className="w-full"
+                loading={pending && busy === "start"}
+                disabled={pending}
+                onClick={() =>
+                  run(
+                    { type: "start", id: selected.id, at: new Date().toISOString() },
+                    () => startService(selected.id),
+                    "Não foi possível iniciar o atendimento. Tente de novo."
+                  )
+                }
+              >
                 <Play size={16} /> Iniciar atendimento
               </Button>
             )
@@ -236,7 +271,14 @@ export function ComandaPanel({
                     )}
                     {selected.status !== "DONE" && !it.covered_by_plan && (
                       <button
-                        onClick={() => run(() => removeComandaItem(it.id))}
+                        disabled={pending}
+                        onClick={() =>
+                          run(
+                            { type: "remove", itemId: it.id },
+                            () => removeComandaItem(it.id),
+                            "Não foi possível remover o item. Tente de novo."
+                          )
+                        }
                         aria-label="Remover"
                         className="text-text-muted transition-colors hover:text-danger"
                       >
@@ -263,15 +305,30 @@ export function ComandaPanel({
                         key={s.id}
                         disabled={pending}
                         onClick={() =>
-                          run(() =>
-                            addComandaItem(selected.id, {
-                              kind: "service",
-                              refId: s.id,
-                              name: s.name,
-                              priceBRL: s.price_brl,
-                              qty: 1,
-                              durationMin: s.duration_min,
-                            })
+                          run(
+                            {
+                              type: "add",
+                              appointmentId: selected.id,
+                              item: {
+                                id: `opt-${s.id}-${Date.now()}`,
+                                kind: "service",
+                                name: s.name,
+                                price_brl: s.price_brl,
+                                qty: 1,
+                                covered_by_plan: false,
+                                duration_min: s.duration_min,
+                              },
+                            },
+                            () =>
+                              addComandaItem(selected.id, {
+                                kind: "service",
+                                refId: s.id,
+                                name: s.name,
+                                priceBRL: s.price_brl,
+                                qty: 1,
+                                durationMin: s.duration_min,
+                              }),
+                            "Não foi possível adicionar o item. Tente de novo."
                           )
                         }
                         className="flex items-center gap-1 rounded-pill border border-border px-3 py-1.5 text-caption text-text-2 transition-colors hover:border-accent hover:text-accent"
@@ -290,14 +347,29 @@ export function ComandaPanel({
                           key={p.id}
                           disabled={pending}
                           onClick={() =>
-                            run(() =>
-                              addComandaItem(selected.id, {
-                                kind: "product",
-                                refId: p.id,
-                                name: p.name,
-                                priceBRL: p.price_brl,
-                                qty: 1,
-                              })
+                            run(
+                              {
+                                type: "add",
+                                appointmentId: selected.id,
+                                item: {
+                                  id: `opt-${p.id}-${Date.now()}`,
+                                  kind: "product",
+                                  name: p.name,
+                                  price_brl: p.price_brl,
+                                  qty: 1,
+                                  covered_by_plan: false,
+                                  duration_min: 0,
+                                },
+                              },
+                              () =>
+                                addComandaItem(selected.id, {
+                                  kind: "product",
+                                  refId: p.id,
+                                  name: p.name,
+                                  priceBRL: p.price_brl,
+                                  qty: 1,
+                                }),
+                              "Não foi possível adicionar o item. Tente de novo."
                             )
                           }
                           className="flex items-center gap-1 rounded-pill border border-border px-3 py-1.5 text-caption text-text-2 transition-colors hover:border-accent hover:text-accent"

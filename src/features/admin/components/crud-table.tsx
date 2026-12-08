@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { ChevronDown, Eye, Image as ImageIcon, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -11,9 +10,15 @@ import { Drawer } from "@/components/ui/drawer";
 import { ConfirmModal } from "@/components/ui/modal";
 import { ImageUpload } from "@/components/image-upload";
 import { ClientDetail } from "@/features/admin/components/client-detail";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { formatBRL, cn } from "@/lib/utils";
-import { maskBRL, brlInputFromNumber, maskPhoneBR } from "@/lib/masks";
+import { maskBRL, brlInputFromNumber, maskPhoneBR, parseBRLToNumber } from "@/lib/masks";
 import { saveRow, deleteRow } from "@/features/admin/crud-actions";
+import { applyRowPatch } from "@/features/admin/optimistic";
+
+function reduceRows(rows: Row[], action: { id: string | null; patch: Record<string, unknown> }) {
+  return applyRowPatch(rows, action);
+}
 
 type ColFormat = "text" | "price" | "minutes" | "stock" | "activeBadge" | "clientStatusBadge" | "childrenBadge" | "childService" | "planMode" | "image";
 export interface CrudColumn {
@@ -102,7 +107,6 @@ export function CrudTable({
   /** Esconde o botão de criar (quando a criação é feita por outro fluxo, ex.: convite). */
   hideNew?: boolean;
 }) {
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
@@ -111,6 +115,7 @@ export function CrudTable({
   const [active, setActive] = useState(true);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [optimisticRows, applyRows] = useOptimistic(rows, reduceRows);
   const [status, setStatus] = useState<StatusFilter>("all");
   const [statusOpen, setStatusOpen] = useState(false);
 
@@ -119,13 +124,13 @@ export function CrudTable({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
+    return optimisticRows.filter((r) => {
       if (q && !searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(q))) return false;
       if (status === "active" && r.active === false) return false;
       if (status === "inactive" && r.active !== false) return false;
       return true;
     });
-  }, [query, rows, searchKeys, status]);
+  }, [query, optimisticRows, searchKeys, status]);
 
   const statusLabel = status === "active" ? "ativos" : status === "inactive" ? "inativos" : "todos";
 
@@ -146,24 +151,54 @@ export function CrudTable({
     setActive(row.active !== false);
     setEditing(row);
   }
+  function formPatch() {
+    const patch: Record<string, unknown> = { ...form, active };
+    for (const key of currencyKeys) {
+      const raw = form[key];
+      patch[key] = raw ? parseBRLToNumber(raw) : null;
+    }
+    for (const field of fields) {
+      if (field.type === "switch") patch[field.name] = form[field.name] === "true";
+      if (field.type === "number") {
+        const raw = form[field.name];
+        patch[field.name] = raw === "" || raw == null ? null : Number(raw);
+      }
+    }
+    return patch;
+  }
   function save() {
+    if (pending || editing === null) return;
     setError(null);
+    const id = editing === "new" ? null : editing.id;
+    const editingNow = editing;
+    const formNow = form;
+    const activeNow = active;
+    const patch = formPatch();
+    setEditing(null);
     startTransition(async () => {
-      const id = editing === "new" || editing === null ? null : editing.id;
-      const res = await saveRow(table, id, { ...form, active });
-      if (res.ok) {
-        setEditing(null);
-        router.refresh();
-      } else setError(res.error);
+      applyRows({ id, patch });
+      const res = await saveRow(table, id, { ...formNow, active: activeNow });
+      if (!res.ok) {
+        setEditing(editingNow);
+        setForm(formNow);
+        setActive(activeNow);
+        const msg = userFacingError(res.error, "Não foi possível salvar. Tente de novo.");
+        setError(msg);
+        showErrorToast(msg);
+      }
     });
   }
   function confirmDelete() {
-    if (!deleting) return;
-    const id = deleting.id;
+    if (!deleting || pending) return;
+    const row = deleting;
+    setDeleting(null);
     startTransition(async () => {
-      await deleteRow(table, id);
-      setDeleting(null);
-      router.refresh();
+      applyRows({ id: row.id, patch: { active: false } });
+      const res = await deleteRow(table, row.id);
+      if (!res.ok) {
+        setDeleting(row);
+        showErrorToast(userFacingError(res.error, "Não foi possível desativar. Tente de novo."));
+      }
     });
   }
 

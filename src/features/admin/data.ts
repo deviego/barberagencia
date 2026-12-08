@@ -477,7 +477,19 @@ export async function getComandas() {
 /** Detalhe do cliente: dados + plano ativo + histórico de serviços. */
 export async function getClientDetail(id: string) {
   const supabase = await createSupabaseServerClient();
-  const [{ data: client }, { data: sub }, { data: history }] = await Promise.all([
+  const nowIso = new Date().toISOString();
+  // Uma leva só: nenhuma leitura depende do resultado de outra.
+  const [
+    { data: client },
+    { data: sub },
+    { data: history },
+    { data: children },
+    { data: barbers },
+    { data: combos },
+    { count: futureFixed },
+    { data: nextFixed },
+    optOut,
+  ] = await Promise.all([
     supabase.from("clients").select("id, name, email, phone, active, status, avatar_url").eq("id", id).maybeSingle(),
     supabase
       .from("client_subscriptions")
@@ -492,8 +504,6 @@ export async function getClientDetail(id: string) {
       .eq("client_id", id)
       .order("start_at", { ascending: false })
       .limit(20),
-  ]);
-  const [{ data: children }, { data: barbers }, { data: combos }, { count: futureFixed }, { data: nextFixed }] = await Promise.all([
     supabase.from("children").select("id, name, age, photo_url").eq("client_id", id).order("created_at", { ascending: true }),
     supabase.from("barbers").select("id, name").eq("active", true).order("name"),
     // Planos para "Atribuir plano" na ficha (#130): os mesmos da lista de Clientes.
@@ -504,7 +514,7 @@ export async function getClientDetail(id: string) {
       .select("id", { count: "exact", head: true })
       .eq("client_id", id)
       .eq("consumed_from_plan", true)
-      .gt("start_at", new Date().toISOString())
+      .gt("start_at", nowIso)
       .neq("status", "CANCELLED"),
     // #214: próximo horário fixo gerado ("Próximo: 08/12").
     supabase
@@ -512,13 +522,14 @@ export async function getClientDetail(id: string) {
       .select("start_at")
       .eq("client_id", id)
       .eq("consumed_from_plan", true)
-      .gt("start_at", new Date().toISOString())
+      .gt("start_at", nowIso)
       .neq("status", "CANCELLED")
       .order("start_at", { ascending: true })
       .limit(1)
       .maybeSingle(),
+    // Coluna pode ainda não existir: falha vira "sem preferência", como antes.
+    supabase.from("clients").select("marketing_opt_out").eq("id", id).maybeSingle(),
   ]);
-  const optOut = await supabase.from("clients").select("marketing_opt_out").eq("id", id).maybeSingle();
   const marketingOptOut = optOut.error ? null : optOut.data?.marketing_opt_out === true;
 
   return {

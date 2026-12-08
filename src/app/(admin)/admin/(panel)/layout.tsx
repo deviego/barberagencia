@@ -9,6 +9,7 @@ import { isMaster, isUnitAdmin } from "@/lib/rbac";
 import { getTenantContract } from "@/features/contract/data";
 import { buildContractView } from "@/features/contract/view";
 import { ContractModal } from "@/features/contract/components/contract-modal";
+import { ErrorToastHost } from "@/components/ui/error-toast";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
@@ -49,6 +50,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         {children}
       </AdminShell>
       {showModal && contractView && <ContractModal view={contractView} />}
+      <ErrorToastHost />
     </>
   );
 }

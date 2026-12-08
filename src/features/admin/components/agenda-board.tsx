@@ -1,13 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addSaoPauloDays, formatInSaoPaulo, formatSaoPauloDay, saoPauloDayKey } from "@/lib/datetime";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Drawer } from "@/components/ui/drawer";
+import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { adminCancelAppointment, markDone, markNoShow, startService } from "@/features/admin/actions";
+import { applyAgendaOp, type AgendaOp } from "@/features/admin/optimistic";
 import { cn, formatBRL } from "@/lib/utils";
+
+function reduceAgenda(list: Appt[], op: AgendaOp) {
+  return applyAgendaOp(list, op);
+}
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
   if (!rel) return null;
@@ -71,6 +77,8 @@ export function AgendaBoard({
   const [selected, setSelected] = useState<Appt | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [optimistic, apply] = useOptimistic(appointments, reduceAgenda);
 
   function open(a: Appt) {
     setConfirming(false);
@@ -81,22 +89,39 @@ export function AgendaBoard({
     setSelected(null);
   }
 
-  function act(fn: (id: string) => Promise<unknown>) {
-    if (!selected) return;
-    const id = selected.id;
+  function act(
+    op: AgendaOp,
+    fn: (id: string) => Promise<{ ok: boolean; error?: string }>,
+    fallback: string
+  ) {
+    if (!selected || pending) return;
+    const current = selected;
+    setBusy(op.type);
+    close();
     startTransition(async () => {
-      await fn(id);
-      close();
-      router.refresh();
+      apply(op);
+      const res = await fn(current.id);
+      setBusy(null);
+      if (!res.ok) {
+        setSelected(current);
+        showErrorToast(userFacingError(res.error, fallback));
+      }
     });
   }
 
   // Inicia o atendimento e leva para a comanda (Pedidos) já aberta naquele cliente.
+  // Sem refazer a agenda: o WhatsApp sai depois, e a página de pedidos lê o horário já iniciado.
   function iniciarAtendimento() {
-    if (!selected) return;
+    if (!selected || pending) return;
     const id = selected.id;
+    setBusy("start");
     startTransition(async () => {
-      await startService(id);
+      const res = await startService(id, { revalidate: false });
+      setBusy(null);
+      if (!res.ok) {
+        showErrorToast(userFacingError(res.error, "Não foi possível iniciar o atendimento. Tente de novo."));
+        return;
+      }
       close();
       router.push(`/admin/pedidos?open=${id}`);
     });
@@ -129,7 +154,7 @@ export function AgendaBoard({
       <>
         <div className="grid gap-3 md:grid-cols-7">
           {days.map((key) => {
-            const list = appointments.filter((a) => saoPauloDayKey(a.start_at) === key);
+            const list = optimistic.filter((a) => saoPauloDayKey(a.start_at) === key);
             return (
               <div key={key} className="rounded-lg border border-border bg-surface p-3">
                 <div className="mb-2 text-center">
@@ -157,7 +182,7 @@ export function AgendaBoard({
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {barbers.map((b) => {
-        const list = appointments.filter((a) => a.barber_id === b.id);
+        const list = optimistic.filter((a) => a.barber_id === b.id);
         return (
           <div key={b.id} className="rounded-lg border border-border bg-surface p-4">
             <div className="mb-3 flex items-center gap-2">
@@ -196,10 +221,16 @@ export function AgendaBoard({
             confirming ? (
               <div className="flex flex-col gap-2">
                 <p className="text-caption text-text-muted">O cliente chegou. O que deseja fazer?</p>
-                <Button className="w-full" loading={pending} onClick={iniciarAtendimento}>
+                <Button className="w-full" loading={pending && busy === "start"} disabled={pending} onClick={iniciarAtendimento}>
                   Iniciar atendimento
                 </Button>
-                <Button variant="secondary" className="w-full" disabled={pending} onClick={() => act(markDone)}>
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  loading={pending && busy === "done"}
+                  disabled={pending}
+                  onClick={() => act({ type: "done", id: selected.id }, markDone, "Não foi possível confirmar a presença. Tente de novo.")}
+                >
                   Somente confirmar presença
                 </Button>
                 <Button variant="ghost" className="w-full" disabled={pending} onClick={() => setConfirming(false)}>
@@ -212,10 +243,22 @@ export function AgendaBoard({
                   Confirmar presença
                 </Button>
                 <div className="flex gap-2">
-                  <Button variant="secondary" className="flex-1" disabled={pending} onClick={() => act(markNoShow)}>
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    loading={pending && busy === "noshow"}
+                    disabled={pending}
+                    onClick={() => act({ type: "noshow", id: selected.id }, markNoShow, "Não foi possível marcar a falta. Tente de novo.")}
+                  >
                     Não compareceu
                   </Button>
-                  <Button variant="ghost" className="flex-1" disabled={pending} onClick={() => act(adminCancelAppointment)}>
+                  <Button
+                    variant="ghost"
+                    className="flex-1"
+                    loading={pending && busy === "cancel"}
+                    disabled={pending}
+                    onClick={() => act({ type: "cancel", id: selected.id }, adminCancelAppointment, "Não foi possível cancelar. Tente de novo.")}
+                  >
                     Cancelar
                   </Button>
                 </div>
