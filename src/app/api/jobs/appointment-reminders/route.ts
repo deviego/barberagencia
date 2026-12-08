@@ -6,8 +6,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /**
- * Cron do lembrete (Vercel a cada 10 min, ou o wa-gateway).
- * Aceita Authorization: Bearer CRON_SECRET e o header x-jobs-token (JOBS_TOKEN ou REPORT_TOKEN).
+ * Cron do lembrete. Quem dispara hoje é o wa-gateway, a cada 10 min (x-jobs-token).
+ * A Vercel Hobby recusa um cron mais de uma vez por dia, então não há entrada em vercel.json.
+ * Authorization: Bearer CRON_SECRET continua aceito para um cron da Vercel no plano Pro.
  */
 async function handle(request: Request) {
   const allowed = authorizeReminderJob({

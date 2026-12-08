@@ -476,7 +476,7 @@ Central de ajustes da barbearia: dados, identidade visual, WhatsApp, plano, cont
 
 ### Como usar
 - **Dados da unidade** — nome, telefone, endereço e **horários**.
-- **Lembrete de horário** — liga ou desliga o WhatsApp antes do horário confirmado. O padrão é ligado, 1 hora antes; também dá para escolher 2 h ou 24 h. Só Essencial e Advance. A Vercel chama `/api/jobs/appointment-reminders` a cada 10 minutos (`CRON_SECRET`). O gateway chama a mesma rota se `APP_REPORT_URL` e `REPORT_TOKEN` estiverem definidos. Aplique `supabase/schema-73-lembrete-uma-hora.sql`.
+- **Lembrete de horário** — liga ou desliga o WhatsApp antes do horário confirmado. O padrão é ligado, 1 hora antes; também dá para escolher 2 h ou 24 h. Só Essencial e Advance. O gateway chama `/api/jobs/appointment-reminders` a cada 10 minutos quando `APP_REPORT_URL` e `REPORT_TOKEN` estão definidos. A conta Vercel é Hobby e recusa cron com intervalo menor que um dia, então o agendamento fica no gateway. A rota também aceita `CRON_SECRET` se o projeto for para o plano Pro. Aplique `supabase/schema-73-lembrete-uma-hora.sql`.
 - **Identidade visual (branding)** — logo e cor de destaque da barbearia.
 - **WhatsApp** — **Conectar** o número da barbearia lendo um **QR Code** (aparelho vinculado). Depois de conectado, os avisos automáticos (seção 25) saem por esse número. É possível **desconectar** e reconectar.
 - **Meu plano** — uso × limites do plano, recursos incluídos/bloqueados e botão **Fazer upgrade** (ver seção 27).
