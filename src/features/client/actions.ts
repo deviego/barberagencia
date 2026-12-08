@@ -8,6 +8,7 @@ import { notifyPlanRequested, notifyAppointmentRequested, notifyAppointmentConfi
 import { checkLimit } from "@/lib/plan/effective";
 import { assertSlotFree } from "@/lib/schedule/occupancy";
 import { bookingStartError } from "@/lib/schedule/booking-window";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getMyClient } from "./data";
 
 const itemSchema = z.object({
@@ -403,7 +404,7 @@ export async function rescheduleAppointment(id: string, startAtISO: string) {
   const { data: settings } = await supabase.from("tenant_settings").select("auto_accept_appointments").maybeSingle();
   const autoAccept = !!settings?.auto_accept_appointments;
   const requestExpiresAt = autoAccept ? null : new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("appointments")
     .update({
       start_at: startAtISO,
@@ -412,8 +413,18 @@ export async function rescheduleAppointment(id: string, startAtISO: string) {
       rescheduled_from: id,
       no_show: false,
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
   if (error) return { ok: false as const, error: error.message };
+  if (!updated || updated.length === 0) return { ok: false as const, error: "Agendamento não encontrado" };
+  // O lembrete antigo era do horário anterior. Apaga aqui; se o banco ainda não tiver a
+  // tabela, o job também reenvia quando for_start_at não bate com o novo start_at.
+  try {
+    const admin = createSupabaseAdminClient();
+    await admin.from("appointment_reminders").delete().eq("appointment_id", id);
+  } catch {
+    /* sem service role, ou schema ainda sem a tabela: o horário novo segue valendo */
+  }
   revalidatePath("/client");
   revalidatePath("/client/agendamentos");
   return { ok: true as const };

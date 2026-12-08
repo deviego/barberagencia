@@ -790,7 +790,8 @@ app.listen(PORT, () => {
   });
   log.info("cron de retenção dos registros técnicos ativo (todo dia, 03:30 BRT)");
 
-  // Lembrete de horário confirmado: o app monta a mensagem e devolve o envio para este gateway.
+  // Lembrete de horário confirmado. A Vercel Hobby recusa cron com intervalo menor que um dia,
+  // então este cron (a cada 10 min) é o que dispara a rota do app.
   if (REPORT.appUrl && REPORT.token) {
     cron.schedule("*/10 * * * *", () => runAppointmentReminders().catch((e) => log.error({ err: e?.message }, "lembretes falharam")), {
       timezone: "America/Sao_Paulo",
