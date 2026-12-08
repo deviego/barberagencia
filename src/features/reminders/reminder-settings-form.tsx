@@ -53,7 +53,7 @@ export function ReminderSettingsForm({
     <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
       <div className="text-overline uppercase text-text-muted">Lembrete de horário</div>
       <p className="text-caption text-text-2">
-        Avisa o cliente no WhatsApp da barbearia antes do horário confirmado. Nasce desligado. Não usa o descadastro de campanha.
+        Avisa o cliente no WhatsApp da barbearia antes do horário confirmado. Começa ligado, 1 hora antes. Não usa o descadastro de campanha.
         {allowed ? "" : " No plano Personal este aviso não entra."}
       </p>
       <div className="flex items-center justify-between gap-3">

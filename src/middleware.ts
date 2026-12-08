@@ -21,6 +21,7 @@ const PUBLIC_PREFIXES = [
   "/b",
   "/design-system", "/termos", "/privacidade", "/convite", "/documentacao", "/distribuidoras", "/fila",
   "/api/master/report", // protegido por token próprio (não exige sessão)
+  "/api/jobs/appointment-reminders", // cron: CRON_SECRET ou JOBS_TOKEN/REPORT_TOKEN, conferido na rota
   "/api/integracoes/marcflow", // token MARCFLOW_SERVICE_TOKEN, conferido na rota
 ];
 /** robots/sitemap/llms.txt: servidos direto (antes iam para /client/login). */
@@ -64,7 +65,8 @@ export async function middleware(request: NextRequest) {
 
   // Acessou pelo .vercel.app → redireciona (308) para o domínio oficial .com, mantendo o caminho.
   // (Só o alias de produção; previews barberagencia-*.vercel.app continuam funcionando.)
-  if ((request.headers.get("host") ?? "") === VERCEL_HOST) {
+  // O cron da Vercel bate no host .vercel.app. Redirecionar perderia o Authorization.
+  if ((request.headers.get("host") ?? "") === VERCEL_HOST && !path.startsWith("/api/jobs/")) {
     const url = request.nextUrl.clone();
     url.protocol = "https:";
     url.host = OFFICIAL_HOST;

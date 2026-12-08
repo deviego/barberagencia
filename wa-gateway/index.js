@@ -790,7 +790,8 @@ app.listen(PORT, () => {
   });
   log.info("cron de retenção dos registros técnicos ativo (todo dia, 03:30 BRT)");
 
-  // Lembrete de horário confirmado: o app monta a mensagem e devolve o envio para este gateway.
+  // Lembrete de horário confirmado. A Vercel também chama a mesma rota (vercel.json, a cada 10 min).
+  // Este cron cobre o caso de o agendamento da Vercel não chegar. Os dois são idempotentes.
   if (REPORT.appUrl && REPORT.token) {
     cron.schedule("*/10 * * * *", () => runAppointmentReminders().catch((e) => log.error({ err: e?.message }, "lembretes falharam")), {
       timezone: "America/Sao_Paulo",

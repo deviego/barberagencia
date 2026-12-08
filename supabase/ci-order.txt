@@ -59,3 +59,4 @@ schema-69-barbeiro-atende-agendamento.sql
 schema-70-booked-ranges-auto-accept.sql
 schema-71-fixed-plan-duration-overlap.sql
 schema-72-sem-teste-avisos.sql
+schema-73-lembrete-uma-hora.sql

@@ -13,10 +13,16 @@ import {
 } from "../src/features/marketing/rules.ts";
 import {
   buildReminderMessage,
+  isRemindableAppointment,
   isReminderLead,
+  reminderBookingLink,
+  reminderDecision,
   reminderDueRange,
+  reminderPhone,
   normalizeReminderLead,
 } from "../src/features/reminders/rules.ts";
+import { formatInSaoPaulo } from "../src/lib/datetime.ts";
+import { authorizeReminderJob } from "../src/features/reminders/job-auth.ts";
 
 let passed = 0;
 function test(name, fn) {
@@ -71,18 +77,93 @@ test("confirmação de segmento e rodapé", () => {
   assert.equal(escapeHtml(`<b>a&b</b>`), "&lt;b&gt;a&amp;b&lt;/b&gt;");
 });
 
-test("janela do lembrete e texto", () => {
+test("janela do lembrete, telefone e texto", () => {
   assert.equal(isReminderLead(60), true);
   assert.equal(isReminderLead(90), false);
-  assert.equal(normalizeReminderLead(90), 120);
-  const range = reminderDueRange(now, 120, 20);
-  assert.equal(range.to.toISOString(), new Date(now.getTime() + 120 * 60_000).toISOString());
-  assert.equal(range.from.toISOString(), new Date(now.getTime() + 100 * 60_000).toISOString());
-  const msg = buildReminderMessage({ shop: "Casa", firstName: "Ana", service: "Corte", when: "sábado às 10:00", barber: "Leo" });
+  assert.equal(normalizeReminderLead(90), 60);
+  const range = reminderDueRange(now, 60);
+  assert.equal(range.from.toISOString(), now.toISOString());
+  assert.equal(range.to.toISOString(), new Date(now.getTime() + 60 * 60_000).toISOString());
+
+  const inOneHour = new Date(now.getTime() + 60 * 60_000);
+  const inThirty = new Date(now.getTime() + 30 * 60_000);
+  const past = new Date(now.getTime() - 60_000);
+  const tooFar = new Date(now.getTime() + 61 * 60_000);
+  const base = {
+    status: "CONFIRMED",
+    now,
+    leadMin: 60,
+    phone: "(11) 98888-7777",
+    serviceStartedAt: null,
+    noShow: false,
+  };
+  assert.equal(isRemindableAppointment({ ...base, startAt: inOneHour }), true);
+  assert.equal(isRemindableAppointment({ ...base, startAt: inThirty }), true);
+  assert.equal(isRemindableAppointment({ ...base, startAt: past }), false);
+  assert.equal(isRemindableAppointment({ ...base, startAt: tooFar }), false);
+  assert.equal(isRemindableAppointment({ ...base, startAt: inThirty, status: "CANCELLED" }), false);
+  assert.equal(isRemindableAppointment({ ...base, startAt: inThirty, status: "DONE" }), false);
+  assert.equal(isRemindableAppointment({ ...base, startAt: inThirty, status: "REQUESTED" }), false);
+  assert.equal(isRemindableAppointment({ ...base, startAt: inThirty, noShow: true }), false);
+  assert.equal(isRemindableAppointment({ ...base, startAt: inThirty, serviceStartedAt: now.toISOString() }), false);
+  assert.equal(reminderPhone("(11) 98888-7777"), "11988887777");
+  assert.equal(reminderPhone("123"), null);
+  assert.equal(reminderPhone(""), null);
+  assert.equal(reminderPhone("5511988887777"), "5511988887777");
+
+  const time = formatInSaoPaulo("2026-12-08T19:30:00.000Z", "HH:mm");
+  assert.equal(time, "16:30");
+  const msg = buildReminderMessage({
+    shop: "Casa",
+    firstName: "Ana",
+    service: "Corte",
+    time,
+    barber: "Leo",
+    address: "Rua das Flores, 10",
+    link: reminderBookingLink("casa-corte"),
+  });
+  assert.match(msg, /Oi, Ana!/);
   assert.match(msg, /Casa/);
-  assert.match(msg, /Ana/);
+  assert.match(msg, /às 16:30/);
+  assert.match(msg, /com Leo/);
   assert.match(msg, /Corte/);
-  assert.match(msg, /Leo/);
+  assert.match(msg, /Te esperamos!/);
+  assert.match(msg, /Rua das Flores, 10/);
+  assert.match(msg, /https:\/\/www\.barberagencia\.com\/b\/casa-corte/);
+  assert.equal(/hoje/i.test(msg), false);
+  assert.equal(reminderBookingLink("casa corte"), null);
+  const semBarbeiro = buildReminderMessage({ shop: "Casa", firstName: "", service: "Barba", time: "09:00" });
+  assert.equal(semBarbeiro, "Oi! Lembrete: seu horário na Casa é às 09:00. Serviço: Barba. Te esperamos! ✂️");
+  assert.equal(/hoje/i.test(semBarbeiro), false);
+
+  const start = "2026-12-08T18:00:00.000Z";
+  assert.equal(reminderDecision(null, start), "insert");
+  assert.equal(reminderDecision({ status: "SENT", forStartAt: start }, start), "skip");
+  assert.equal(reminderDecision({ status: "SENDING", forStartAt: start }, start), "skip");
+  assert.equal(reminderDecision({ status: "FAILED", forStartAt: start }, start), "retry");
+  assert.equal(reminderDecision({ status: "SENT", forStartAt: "2026-12-08T19:00:00.000Z" }, start), "reset");
+  assert.equal(reminderDecision({ status: "SENT", forStartAt: "2026-12-08T15:00:00-03:00" }, start), "skip");
+});
+
+test("cron do lembrete exige segredo", () => {
+  const env = { CRON_SECRET: "cron-secret", JOBS_TOKEN: "jobs-secret", REPORT_TOKEN: "report-secret" };
+  assert.equal(authorizeReminderJob({ jobsTokenHeader: null, authorizationHeader: null, env }), false);
+  assert.equal(
+    authorizeReminderJob({ jobsTokenHeader: "report-secret", authorizationHeader: null, env }),
+    true
+  );
+  assert.equal(
+    authorizeReminderJob({ jobsTokenHeader: null, authorizationHeader: "Bearer cron-secret", env }),
+    true
+  );
+  assert.equal(
+    authorizeReminderJob({ jobsTokenHeader: "nope", authorizationHeader: "Bearer nope", env }),
+    false
+  );
+  assert.equal(
+    authorizeReminderJob({ jobsTokenHeader: null, authorizationHeader: "Bearer cron-secret", env: {} }),
+    false
+  );
 });
 
 console.log(`\n${passed} testes ok`);
