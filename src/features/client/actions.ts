@@ -7,6 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { notifyPlanRequested, notifyAppointmentRequested, notifyAppointmentConfirmed, notifyAppointmentCancelled, notifyServiceAdded } from "@/server/notifications/notify";
 import { checkLimit } from "@/lib/plan/effective";
 import { assertSlotFree } from "@/lib/schedule/occupancy";
+import { bookingStartError } from "@/lib/schedule/booking-window";
 import { getMyClient } from "./data";
 
 const itemSchema = z.object({
@@ -36,6 +37,11 @@ export async function requestAppointment(input: RequestAppointmentInput) {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Dados inválidos" };
   const { barberId, comboPlanId, startAt, usePlan, paymentMethod, childId, observations, items } = parsed.data;
+
+  // Sem prazo de antecedência nas configurações da unidade: qualquer data futura vale.
+  // A faixa de 7 dias era só da tela. Data passada e horário que já passou continuam bloqueados.
+  const dateError = bookingStartError(startAt, new Date(), null);
+  if (dateError) return { ok: false as const, error: dateError };
 
   const supabase = await createSupabaseServerClient();
   const client = await getMyClient();
@@ -372,6 +378,8 @@ export async function cancelAppointment(id: string) {
 /** Reagenda a MESMA reserva para um novo horário (sem duplicar). Volta a "aguardando". */
 export async function rescheduleAppointment(id: string, startAtISO: string) {
   if (!startAtISO) return { ok: false as const, error: "Horário inválido" };
+  const dateError = bookingStartError(startAtISO, new Date(), null);
+  if (dateError) return { ok: false as const, error: dateError };
   const supabase = await createSupabaseServerClient();
   const { data: appt } = await supabase.from("appointments").select("status, barber_id").eq("id", id).maybeSingle();
   if (!appt) return { ok: false as const, error: "Agendamento não encontrado" };

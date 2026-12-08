@@ -2,17 +2,16 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Baby, Check, Clock, Minus, Package, Plus, Scissors } from "lucide-react";
+import { Baby, Clock, Minus, Package, Plus, Scissors } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBRL, cn } from "@/lib/utils";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { saoPauloDayKey, saoPauloDayRange, saoPauloNowMinutes, saoPauloWeekday } from "@/lib/datetime";
+import { saoPauloDateTime, saoPauloDayKey, saoPauloDayRange, saoPauloNowMinutes, saoPauloWeekday } from "@/lib/datetime";
 import { buildDaySlots, blocksToWindows, type SlotWindow } from "@/lib/schedule/slots";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment";
 import { requestAppointment } from "@/features/client/actions";
+import { BookingDatePicker } from "@/features/client/components/booking-date-picker";
 import { ChildModal, type Child } from "@/features/client/components/child-modal";
-
-const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 interface Barber { id: string; name: string }
 interface Service { id: string; name: string; price_brl: number; duration_min?: number; is_child_service?: boolean }
@@ -71,7 +70,8 @@ export function AgendarForm({
     hasPlan ? [] : preselectId ? [preselectId] : services[0] ? [services[0].id] : []
   );
   const [prodQty, setProdQty] = useState<Record<string, number>>({});
-  const [dayIdx, setDayIdx] = useState(0);
+  const todayKey = saoPauloDayKey();
+  const [dayKey, setDayKey] = useState(todayKey);
   const [time, setTime] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<SlotWindow[]>([]);
   const [payment, setPayment] = useState<PaymentMethod | null>(null);
@@ -103,24 +103,13 @@ export function AgendarForm({
     });
   }
 
-  const days = useMemo(() => {
-    const base = new Date();
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(base);
-      d.setDate(base.getDate() + i);
-      return { idx: i, wd: WEEKDAYS[d.getDay()], dd: d.getDate(), date: d };
-    });
-  }, []);
-
   const needMin = useMemo(
     () => selectedServiceIds.reduce((s, id) => s + (services.find((x) => x.id === id)?.duration_min ?? 0), 0),
     [selectedServiceIds, services]
   );
 
   const slots = useMemo(() => {
-    const day = days[dayIdx]?.date;
-    if (!day || !barberId) return [];
-    const dayKey = saoPauloDayKey(day);
+    if (!barberId) return [];
     const wd = saoPauloWeekday(dayKey);
     const now = new Date();
     const isToday = dayKey === saoPauloDayKey(now);
@@ -135,19 +124,18 @@ export function AgendarForm({
       nowMin: saoPauloNowMinutes(now),
       blocked,
     });
-  }, [days, dayIdx, barberId, workingHours, stepMin, needMin, blocked]);
+  }, [dayKey, barberId, workingHours, stepMin, needMin, blocked]);
 
   useEffect(() => {
     if (time && !slots.includes(time)) setTime(null);
   }, [slots, time]);
 
   useEffect(() => {
-    const day = days[dayIdx]?.date;
-    if (!day || !barberId) {
+    if (!barberId) {
       setBlocked([]);
       return;
     }
-    const { start: from, end: to } = saoPauloDayRange(saoPauloDayKey(day));
+    const { start: from, end: to } = saoPauloDayRange(dayKey);
     const supabase = createSupabaseBrowserClient();
     let alive = true;
     Promise.all([
@@ -158,18 +146,22 @@ export function AgendarForm({
         p_to: to.toISOString(),
         p_exclude_appointment_id: null,
       }),
-    ]).then(([blocks, booked]) => {
-      if (!alive) return;
-      const rows = [
-        ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
-        ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
-      ];
-      setBlocked(blocksToWindows(rows, day));
-    });
+    ])
+      .then(([blocks, booked]) => {
+        if (!alive) return;
+        const rows = [
+          ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
+          ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
+        ];
+        setBlocked(blocksToWindows(rows, from));
+      })
+      .catch(() => {
+        /* falha de rede: mantém os horários já carregados */
+      });
     return () => {
       alive = false;
     };
-  }, [days, dayIdx, barberId]);
+  }, [dayKey, barberId]);
 
   // Itens da comanda: corte do plano primeiro (coberto), depois avulsos, depois produtos.
   const items = useMemo(() => {
@@ -199,14 +191,13 @@ export function AgendarForm({
     if (items.length === 0) return setError("Adicione ao menos um serviço ou produto.");
     if (needsChild && !childId) return setError("Escolha ou registre a criança para o corte infantil.");
     if (!payment) return setError("Escolha a forma de pagamento.");
-    const [h, m] = time.split(":").map(Number);
-    const d = new Date(days[dayIdx].date);
-    d.setHours(h, m, 0, 0);
+    const start = saoPauloDateTime(dayKey, time);
+    if (Number.isNaN(start.getTime())) return setError("Escolha um horário.");
     startTransition(async () => {
       const res = await requestAppointment({
         barberId,
         comboPlanId: usePlan ? plan!.comboPlanId : null,
-        startAt: d.toISOString(),
+        startAt: start.toISOString(),
         usePlan,
         paymentMethod: payment,
         childId: needsChild ? childId : null,
@@ -425,27 +416,16 @@ export function AgendarForm({
         </section>
       )}
 
-      {/* Dia */}
+      {/* Dia — qualquer data futura; o horário continua saindo da agenda real do dia */}
       <section className="flex flex-col gap-2">
-        <div className="text-overline uppercase text-text-muted">Data</div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {days.map((d) => (
-            <button
-              key={d.idx}
-              onClick={() => {
-                setDayIdx(d.idx);
-                setTime(null);
-              }}
-              className={cn(
-                "flex min-w-[52px] flex-col items-center rounded-md border px-3 py-2 transition-colors tabular",
-                dayIdx === d.idx ? "border-2 border-accent bg-accent-wash text-accent" : "border-border text-text-2 hover:border-accent"
-              )}
-            >
-              <span className="text-caption">{d.wd}</span>
-              <span className="text-h5 font-bold">{d.dd}</span>
-            </button>
-          ))}
-        </div>
+        <BookingDatePicker
+          value={dayKey}
+          todayKey={todayKey}
+          onChange={(next) => {
+            setDayKey(next);
+            setTime(null);
+          }}
+        />
       </section>
 
       {/* Horário */}
@@ -538,7 +518,8 @@ export function AgendarForm({
 
       {error && <p className="text-caption text-danger">{error}</p>}
 
-      <div className="sticky bottom-24 md:bottom-4">
+      {/* No fluxo da página: sticky bottom cobria a primeira linha de horários no celular. */}
+      <div>
         <Button size="lg" className="w-full" loading={pending} disabled={!time || items.length === 0 || !payment} onClick={submit}>
           Solicitar agendamento
         </Button>
