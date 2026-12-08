@@ -83,3 +83,11 @@ export function saoPauloNowMinutes(input: Instant = new Date()): number {
   const [h, m] = formatInTimeZone(input, SAO_PAULO_TZ, "H:m").split(":").map(Number);
   return h * 60 + m;
 }
+
+/**
+ * Instante UTC de um horário de parede em São Paulo.
+ * `hhmm` é "HH:MM" (ex.: "09:00" no dia civil `dayKey`).
+ */
+export function saoPauloDateTime(dayKey: string, hhmm: string): Date {
+  return fromZonedTime(`${dayKey}T${hhmm}:00`, SAO_PAULO_TZ);
+}

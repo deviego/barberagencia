@@ -6,11 +6,10 @@ import { CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { saoPauloDayKey, saoPauloDayRange, saoPauloNowMinutes, saoPauloWeekday } from "@/lib/datetime";
+import { saoPauloDateTime, saoPauloDayKey, saoPauloDayRange, saoPauloNowMinutes, saoPauloWeekday } from "@/lib/datetime";
 import { buildDaySlots, blocksToWindows, type SlotWindow } from "@/lib/schedule/slots";
 import { rescheduleAppointment } from "@/features/client/actions";
-
-const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+import { BookingDatePicker } from "@/features/client/components/booking-date-picker";
 
 interface WorkingHour { barber_id: string; weekday: number; start_min: number; end_min: number }
 
@@ -37,23 +36,13 @@ export function RescheduleForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [dayIdx, setDayIdx] = useState(0);
+  const todayKey = saoPauloDayKey();
+  const [dayKey, setDayKey] = useState(todayKey);
   const [time, setTime] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<SlotWindow[]>([]);
 
-  const days = useMemo(() => {
-    const base = new Date();
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(base);
-      d.setDate(base.getDate() + i);
-      return { idx: i, wd: WEEKDAYS[d.getDay()], dd: d.getDate(), date: d };
-    });
-  }, []);
-
   const slots = useMemo(() => {
-    const day = days[dayIdx]?.date;
-    if (!day || !barberId) return [];
-    const dayKey = saoPauloDayKey(day);
+    if (!barberId) return [];
     const wd = saoPauloWeekday(dayKey);
     const now = new Date();
     const isToday = dayKey === saoPauloDayKey(now);
@@ -68,16 +57,15 @@ export function RescheduleForm({
       nowMin: saoPauloNowMinutes(now),
       blocked,
     });
-  }, [days, dayIdx, barberId, workingHours, stepMin, durationMin, blocked]);
+  }, [dayKey, barberId, workingHours, stepMin, durationMin, blocked]);
 
   // Folgas + agendamentos (com duração), exceto o próprio horário que está sendo remarcado.
   useEffect(() => {
-    const day = days[dayIdx]?.date;
-    if (!day || !barberId) {
+    if (!barberId) {
       setBlocked([]);
       return;
     }
-    const { start: from, end: to } = saoPauloDayRange(saoPauloDayKey(day));
+    const { start: from, end: to } = saoPauloDayRange(dayKey);
     const supabase = createSupabaseBrowserClient();
     let alive = true;
     Promise.all([
@@ -88,27 +76,30 @@ export function RescheduleForm({
         p_to: to.toISOString(),
         p_exclude_appointment_id: appointmentId,
       }),
-    ]).then(([blocks, booked]) => {
-      if (!alive) return;
-      const rows = [
-        ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
-        ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
-      ];
-      setBlocked(blocksToWindows(rows, day));
-    });
+    ])
+      .then(([blocks, booked]) => {
+        if (!alive) return;
+        const rows = [
+          ...(((blocks.data as { starts_at: string; ends_at: string }[]) ?? [])),
+          ...(((booked.data as { starts_at: string; ends_at: string }[]) ?? [])),
+        ];
+        setBlocked(blocksToWindows(rows, from));
+      })
+      .catch(() => {
+        /* falha de rede: mantém os horários já carregados */
+      });
     return () => {
       alive = false;
     };
-  }, [days, dayIdx, barberId, appointmentId]);
+  }, [dayKey, barberId, appointmentId]);
 
   function submit() {
     setError(null);
     if (!time) return;
-    const [h, m] = time.split(":").map(Number);
-    const d = new Date(days[dayIdx].date);
-    d.setHours(h, m, 0, 0);
+    const start = saoPauloDateTime(dayKey, time);
+    if (Number.isNaN(start.getTime())) return setError("Escolha um horário.");
     startTransition(async () => {
-      const res = await rescheduleAppointment(appointmentId, d.toISOString());
+      const res = await rescheduleAppointment(appointmentId, start.toISOString());
       if (res.ok) router.push("/client/agendamentos");
       else setError(res.error);
     });
@@ -125,27 +116,16 @@ export function RescheduleForm({
         </div>
       </div>
 
-      {/* Dia */}
       <section className="flex flex-col gap-2">
-        <div className="text-overline uppercase text-text-muted">Nova data</div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {days.map((d) => (
-            <button
-              key={d.idx}
-              onClick={() => {
-                setDayIdx(d.idx);
-                setTime(null);
-              }}
-              className={cn(
-                "flex min-w-[52px] flex-col items-center rounded-md border px-3 py-2 transition-colors tabular",
-                dayIdx === d.idx ? "border-2 border-accent bg-accent-wash text-accent" : "border-border text-text-2 hover:border-accent"
-              )}
-            >
-              <span className="text-caption">{d.wd}</span>
-              <span className="text-h5 font-bold">{d.dd}</span>
-            </button>
-          ))}
-        </div>
+        <BookingDatePicker
+          label="Nova data"
+          value={dayKey}
+          todayKey={todayKey}
+          onChange={(next) => {
+            setDayKey(next);
+            setTime(null);
+          }}
+        />
       </section>
 
       {/* Horário */}
@@ -177,7 +157,7 @@ export function RescheduleForm({
 
       {error && <p className="text-caption text-danger">{error}</p>}
 
-      <div className="sticky bottom-24 md:bottom-4">
+      <div>
         <Button size="lg" className="w-full" loading={pending} disabled={!time} onClick={submit}>
           Confirmar reagendamento
         </Button>
