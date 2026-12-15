@@ -50,3 +50,6 @@ marketing/remotion/out/
 
 # credenciais dos usuários de teste do staging (geradas por scripts/staging-test-seed.sh)
 /.staging-test-users*.json
+
+# listas locais da prospecção (telefone e place_id; não versionar)
+/scripts/prospeccao/out/
