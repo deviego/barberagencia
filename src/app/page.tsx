@@ -9,7 +9,6 @@ import { Faq } from "@/features/landing/components/faq";
 import { Icon } from "@/features/landing/components/icon";
 import { LandingMotion } from "@/features/landing/components/landing-motion";
 import { Beams } from "@/features/landing/components/beams";
-import { AgendaMock, QueueVisual } from "@/features/landing/components/landing-mocks";
 import { DemoVideo } from "@/features/landing/components/demo-video";
 import { SocialProof } from "@/features/landing/components/social-proof";
 import "@/features/landing/landing-v2.css";
@@ -19,13 +18,12 @@ import {
   HOME_ALSO,
   HOME_DESCRIPTION,
   HOME_PLANS,
-  HOME_POINTS,
   HOME_STEPS,
   HOME_TITLE,
   SOCIAL_PROOF,
   homeFaqs,
+  homePillars,
   homePlanFeatures,
-  whatsAppAlertsCopy,
 } from "@/features/landing/home-content";
 
 export const metadata: Metadata = {
@@ -39,7 +37,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     ...LANDING_SEO_METADATA.twitter,
-    title: "Fila com senha na TV e agenda com a sua marca",
+    title: "Fila, agenda e WhatsApp com a sua marca",
     description: HOME_DESCRIPTION,
   },
 };
@@ -61,9 +59,7 @@ function planOrder(name: string) {
 
 export default function LandingPage() {
   const wa = salesWaLink(WA_MESSAGES.home);
-  const points = HOME_POINTS.map((point) =>
-    point.title.startsWith("Avisos") ? { ...point, desc: whatsAppAlertsCopy() } : point,
-  );
+  const pillars = homePillars();
 
   return (
     <div id="landing" className="min-h-screen overflow-x-clip bg-bg text-text" style={{ fontFamily: "var(--bb-font-ui)" }}>
@@ -79,15 +75,17 @@ export default function LandingPage() {
             style={{ background: "radial-gradient(ellipse 55% 45% at 50% -5%, var(--bb-accent-wash), transparent 70%)" }}
           />
           <div className="lv2-grid" />
-          <div className="relative mx-auto flex max-w-[820px] flex-col items-center gap-5 text-center">
-            <h1 className="m-0 max-w-[900px] font-display text-[34px] font-black uppercase leading-[0.92] tracking-[0.01em] sm:text-[56px] lg:text-[76px]">
-              Fila com senha na TV
+          <div className="relative mx-auto flex max-w-[980px] flex-col items-center gap-5 text-center">
+            <h1 className="m-0 font-display text-[32px] font-black uppercase leading-[0.92] tracking-[0.01em] sm:text-[52px] lg:text-[68px]">
+              Fila, agenda
               <br />
-              e agenda com a <span className="lv2-grad">sua marca</span>
+              e WhatsApp
+              <br />
+              com a <span className="lv2-grad">sua marca</span>
             </h1>
-            <p className="m-0 max-w-[560px] text-[16px] leading-[1.55] text-text-2 sm:text-[18px]">
-              Seu cliente entra na fila pelo QR, agenda sozinho e recebe aviso no WhatsApp da sua barbearia. Sem
-              bagunça no balcão.
+            <p className="m-0 max-w-[620px] text-[16px] leading-[1.55] text-text-2 sm:text-[18px]">
+              Seu cliente entra na fila pelo QR ou totem, agenda pelo link da barbearia e recebe aviso e lembrete
+              automático no WhatsApp da casa.
             </p>
             <WhatsAppCta href={wa} contentName="hero_fila_agenda" className={PRIMARY}>
               <Icon name="message-circle" size={18} />
@@ -101,6 +99,17 @@ export default function LandingPage() {
                 </li>
               ))}
             </ul>
+            <ul id="pilares" className="m-0 mt-3 grid w-full scroll-mt-28 list-none gap-3 p-0 text-left sm:grid-cols-3">
+              {pillars.map((pillar) => (
+                <li key={pillar.title} className="lv2-card flex h-full flex-col gap-3 p-5">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-md bg-accent-wash text-accent">
+                    <Icon name={pillar.icon} size={22} />
+                  </span>
+                  <h2 className="m-0 text-[17px] font-semibold leading-snug sm:min-h-[2.6em]">{pillar.title}</h2>
+                  <p className="m-0 text-[14px] leading-[1.55] text-text-2">{pillar.desc}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -110,9 +119,9 @@ export default function LandingPage() {
           <div data-reveal className="flex max-w-[640px] flex-col gap-3">
             <span className={OVERLINE}>Como funciona</span>
             <h2 className={H2}>
-              Três passos,
+              Um passo
               <br />
-              do QR ao WhatsApp
+              para cada um
             </h2>
           </div>
           <ol className="m-0 grid list-none gap-4 p-0 md:grid-cols-3">
@@ -129,64 +138,6 @@ export default function LandingPage() {
               </li>
             ))}
           </ol>
-        </section>
-
-        <section
-          id="fila-agenda"
-          data-theme="dark"
-          data-header-tone="dark"
-          className="lv2-panel mx-3 mt-16 text-text sm:mx-5 sm:mt-24"
-        >
-          <div className="lv2-glow" />
-          <div className="lv2-grid" />
-          <div className="relative mx-auto flex max-w-[1180px] flex-col gap-8 px-5 py-14 sm:px-10 sm:py-16">
-            <div data-reveal className="flex max-w-[640px] flex-col gap-3">
-              <span className={OVERLINE}>Fila e agenda</span>
-              <h2 className={H2}>
-                Quem chega sem hora
-                <br />e quem já marcou
-              </h2>
-              <p className="m-0 text-[16px] leading-[1.55] text-text-2">
-                Os dois caminhos ficam no mesmo sistema, com o logo e as cores da sua barbearia.
-              </p>
-            </div>
-            <div className="grid items-start gap-8 md:grid-cols-2">
-              <div data-reveal className="flex flex-col gap-4">
-                <h3 className="m-0 text-[20px] font-semibold">Fila com senha</h3>
-                <p className="m-0 text-[15px] leading-[1.55] text-text-2">
-                  QR na parede, totem no balcão e painel na TV, com som a cada chamada. O cliente acompanha a vez sem
-                  perguntar no balcão.
-                </p>
-                <QueueVisual step={2} />
-              </div>
-              <div data-reveal style={{ ["--d" as string]: 1 }} className="flex flex-col gap-4">
-                <h3 className="m-0 text-[20px] font-semibold">Agenda com a sua marca</h3>
-                <p className="m-0 text-[15px] leading-[1.55] text-text-2">
-                  O cliente abre o link, escolhe barbeiro e horário. Você confirma em até 10 minutos.
-                </p>
-                <AgendaMock widthClass="w-full max-w-[420px]" className="mx-auto" />
-              </div>
-            </div>
-            <p className="m-0 text-center text-[12px] text-text-muted">Ilustração com dados fictícios.</p>
-          </div>
-        </section>
-
-        <section id="marca" className="mx-auto mt-16 flex max-w-[1180px] flex-col gap-8 px-5 sm:mt-24 sm:px-10">
-          <div data-reveal className="flex max-w-[640px] flex-col gap-3">
-            <span className={OVERLINE}>A cara da sua barbearia</span>
-            <h2 className={H2}>Sem app para baixar</h2>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {points.map((point, i) => (
-              <div key={point.title} data-reveal style={{ ["--d" as string]: i }} className="lv2-card flex flex-col gap-3 p-6 sm:p-7">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-md bg-accent-wash text-accent">
-                  <Icon name={point.icon} size={22} />
-                </span>
-                <h3 className="m-0 text-[18px] font-semibold">{point.title}</h3>
-                <p className="m-0 text-[14px] leading-[1.55] text-text-2">{point.desc}</p>
-              </div>
-            ))}
-          </div>
           <p data-reveal className="m-0 max-w-[720px] text-[14px] leading-[1.55] text-text-muted">
             {HOME_ALSO}
           </p>
@@ -197,10 +148,10 @@ export default function LandingPage() {
         <section id="planos" className="mx-auto mt-16 flex max-w-[1180px] flex-col gap-8 px-5 sm:mt-24 sm:px-10">
           <div data-reveal className="flex max-w-[640px] flex-col gap-3">
             <span className={OVERLINE}>Planos</span>
-            <h2 className={H2}>A fila entra no Essencial</h2>
+            <h2 className={H2}>Os três cabem no Essencial</h2>
             <p className="m-0 text-[15px] leading-[1.55] text-text-2">
-              Personal organiza a agenda. Essencial e Advance incluem a fila com senha. Promoção de fim de ano nos 2
-              primeiros meses do Personal e do Essencial.
+              Personal organiza a agenda. Essencial e Advance incluem a fila com senha e o lembrete automático no
+              WhatsApp. Promoção de fim de ano nos 2 primeiros meses do Personal e do Essencial.
             </p>
           </div>
           <div className="grid items-stretch gap-5 pt-3 md:grid-cols-2 lg:grid-cols-3">
@@ -298,7 +249,7 @@ export default function LandingPage() {
                 <span className="lv2-grad">na sua barbearia?</span>
               </h2>
               <p className="m-0 max-w-[460px] text-[16px] leading-[1.55] text-text-2">
-                Chame no WhatsApp. A gente mostra a fila e a agenda com a sua marca.{" "}
+                Chame no WhatsApp. A gente mostra a fila, a agenda e os lembretes com a sua marca.{" "}
                 <strong className="font-bold text-accent">Promoção de fim de ano:</strong> Personal R$ 69,90 e Essencial
                 R$ 89,90 nos 2 primeiros meses.
               </p>
