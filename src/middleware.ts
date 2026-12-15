@@ -24,7 +24,11 @@ const PUBLIC_PREFIXES = [
   "/api/jobs/appointment-reminders", // cron: CRON_SECRET ou JOBS_TOKEN/REPORT_TOKEN, conferido na rota
   "/api/integracoes/marcflow", // token MARCFLOW_SERVICE_TOKEN, conferido na rota
 ];
-/** robots/sitemap/llms.txt: servidos direto (antes iam para /client/login). */
+/**
+ * robots/sitemap/llms.txt: servidos direto (antes iam para /client/login).
+ * /llms-full.txt continua na lista para um arquivo ausente responder 404, e não redirecionar ao login.
+ * O arquivo não é publicado: seria uma segunda URL pública sem conteúdo próprio.
+ */
 const SEO_FILES = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt"]);
 /** Páginas de login: se já logado (na área), redireciona para a home da área. */
 const AUTH_PAGES = ["/client/login", "/client/cadastro", "/client/otp", "/admin/login", "/master/login", "/distributor/login"];

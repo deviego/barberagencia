@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FOOTER_COLS } from "@/features/landing/content";
+import { CONTENT_UPDATED } from "@/features/seo/site";
 
 /**
  * Rodapé da landing. `anchorBase="/"` fora da home, para "#planos" virar "/#planos".
@@ -25,8 +26,8 @@ export function LandingFooter({
             <span className="font-display text-[18px] font-extrabold uppercase tracking-[0.04em]">Barber Agência</span>
           </div>
           <p className="m-0 max-w-[280px] text-[13px] leading-[1.55] text-text-muted">
-            Plataforma white-label para barbearias: agenda online, fila por QR code, mensalidade com saldo de cortes e
-            financeiro, com a marca da sua barbearia.
+            Plataforma para barbearias no Brasil: fila por QR, totem e TV, agenda online com a sua marca e lembrete
+            automático no WhatsApp da casa.
           </p>
         </div>
         {FOOTER_COLS.map((col) => (
@@ -51,7 +52,7 @@ export function LandingFooter({
         ))}
       </div>
       <div className="flex justify-center border-t border-border-subtle px-6 py-5 text-center text-[12px] text-text-muted sm:px-10">
-        © 2026 Barber Agência · Todos os direitos reservados
+        © 2026 Barber Agência · Conteúdo atualizado em {CONTENT_UPDATED.split("-").reverse().join("/")} · Todos os direitos reservados
       </div>
       {bigMark && (
         <div className="lv2-bigmark-wrap -mb-[0.12em] select-none px-2" aria-hidden="true">
