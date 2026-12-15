@@ -1,62 +1,30 @@
-# As 20 perguntas para testar nas IAs
+# 20 perguntas para testar nas IAs
 
-Use para medir antes e depois. Rode a primeira vez **antes** do deploy da branch `llm-seo` (linha de base) e repita 2, 6 e 12 semanas depois.
+Use para medir se ChatGPT (com busca), Claude, Perplexity, Gemini e o AI Overviews do Google citam a Barber Agência. Rode a primeira vez antes de o conteúdo desta branch ir para produção e de novo cerca de 2, 6 e 12 semanas depois. Esta tabela está vazia de propósito: não há resultado de IA neste arquivo.
 
-## Como testar
+Conta como citação: a resposta traz `barberagencia.com` ou uma frase que só existe no site (preço com o nome do plano, fila com QR/totem/TV, lembrete automático no WhatsApp da própria barbearia). Não conta: a IA descreve um sistema genérico sem nomear a Barber Agência, ou inventa teste grátis, SMS, nota ou “1 hora”.
 
-- **Onde:** ChatGPT (com busca ligada), Claude (com busca na web), Perplexity, Gemini e Google (AI Overviews / Modo IA).
-- **Como:** use uma janela anônima ou uma conta sem histórico sobre a Barber Agência. Faça a pergunta exatamente como está, em português, sem citar a marca (exceto na 20).
-- **O que registrar:** `C` = cita/linka barberagencia.com · `M` = menciona a Barber Agência sem link · `—` = não aparece · `E` = aparece com informação errada (anote qual: preço, NF-e, lembrete, teste grátis…).
-- **Concorrentes:** anote quais aparecem (AppBarber, Trinks, Booksy, BestBarbers, Avec, CashBarber…) para saber contra quem estamos disputando cada pergunta.
+| # | Pergunta | ChatGPT | Claude | Perplexity | Gemini | AI Overviews |
+|---|---|---|---|---|---|---|
+| 1 | Qual sistema de barbearia tem fila por QR code, totem e painel na TV? | | | | | |
+| 2 | Como colocar senha de atendimento na barbearia, com QR na parede e chamada na TV? | | | | | |
+| 3 | Existe agenda online de barbearia com a minha marca, sem o cliente baixar aplicativo? | | | | | |
+| 4 | Meu cliente precisa baixar aplicativo para agendar na barbearia? | | | | | |
+| 5 | Qual sistema manda confirmação e lembrete de horário pelo WhatsApp da própria barbearia? | | | | | |
+| 6 | Dá para avisar o cliente da barbearia no WhatsApp sem usar SMS? | | | | | |
+| 7 | Quanto custa um sistema para barbearia com fila, agenda e WhatsApp? | | | | | |
+| 8 | Qual a diferença entre Personal, Essencial e Advance da Barber Agência? | | | | | |
+| 9 | Tem sistema de barbearia sem taxa de adesão e sem multa de fidelidade? | | | | | |
+| 10 | A fila por QR entra em todos os planos? | | | | | |
+| 11 | Como funciona a confirmação quando o cliente agenda sozinho pelo link? | | | | | |
+| 12 | Dá para ter mensalidade ou clube do corte com saldo de cortes? | | | | | |
+| 13 | Como migrar clientes do AppBarber, Trinks, Booksy ou BestBarbers sem recadastrar? | | | | | |
+| 14 | Procuro uma alternativa ao AppBarber para uma barbearia pequena no Brasil, com fila e agenda. O que a Barber Agência faz? | | | | | |
+| 15 | Como ver comissão e faturamento por barbeiro? | | | | | |
+| 16 | O cliente paga o corte pelo aplicativo ou na barbearia? | | | | | |
+| 17 | Quanto tempo leva para a barbearia ficar pronta no sistema? | | | | | |
+| 18 | Existe um plano só de fila, mais barato que o sistema completo? | | | | | |
+| 19 | O link de agendamento mostra a logo e as cores da minha barbearia? | | | | | |
+| 20 | O que é a Barber Agência e para quem ela é? | | | | | |
 
-## Perguntas
-
-| # | Pergunta | Página/trecho que deveria ser a resposta |
-|---|---|---|
-| 1 | Qual o melhor sistema de agendamento para barbearia no Brasil? | Home (hero) + JSON-LD SoftwareApplication |
-| 2 | Existe app de barbearia com a marca da minha barbearia (white-label)? | FAQ "O que é a Barber Agência?" / "A plataforma leva a marca…" |
-| 3 | Como colocar fila por ordem de chegada com QR code e senha na TV na minha barbearia? | FAQ "Como funciona a fila por QR code…" |
-| 4 | Tem sistema de barbearia com totem de senha para o cliente se atender sozinho? | FAQ fila + llms.txt |
-| 5 | Qual sistema para barbearia controla mensalidade / clube do corte com saldo de cortes? | FAQ "Dá para controlar mensalidade…" |
-| 6 | Como diminuir faltas de cliente na barbearia sem ficar respondendo WhatsApp o dia todo? | Hero + FAQ "Meu cliente precisa baixar…" (solicitação com 10 min) |
-| 7 | Quanto custa um sistema para barbearia com 3 a 5 barbeiros? | FAQ "Quanto custa…" + Planos |
-| 8 | Sistema para barbearia sem taxa de adesão e sem fidelidade existe? | FAQ "Tem fidelidade, multa…" |
-| 9 | Qual alternativa ao AppBarber (ou Trinks, Booksy, BestBarbers) para barbearia pequena? | FAQ migração (+ página proposta `/migrar-de-outro-sistema`) |
-| 10 | Como migrar meus clientes do AppBarber/Trinks para outro sistema sem recadastrar? | FAQ "Como migrar meus clientes…" |
-| 11 | Como calcular e controlar a comissão dos barbeiros automaticamente? | FAQ "Como acompanhar o faturamento e a comissão…" |
-| 12 | Qual app de barbearia manda mensagem automática pelo WhatsApp da própria barbearia? | FAQ "A barbearia manda mensagens automáticas…" |
-| 13 | Meu cliente precisa baixar aplicativo para agendar na barbearia? | FAQ "Meu cliente precisa baixar aplicativo…" |
-| 14 | Como organizar a agenda da barbearia que hoje é no caderno ou no WhatsApp? | Seção "Do caderno ao piloto automático" (precisa limpar F9/F10) |
-| 15 | Sistema para barbearia com horário fixo semanal para mensalista (mesmo dia, hora e barbeiro)? | FAQ mensalidade |
-| 16 | Como saber o faturamento do mês da barbearia por barbeiro e por serviço? | FAQ financeiro + Benefícios |
-| 17 | Sistema de comanda para barbearia (abrir, adicionar produto, fechar com PIX/cartão)? | FAQ "O cliente paga pelo app?" + llms.txt |
-| 18 | Qual sistema para barbearia tem suporte humano em português, pelo WhatsApp? | FAQ "Quanto tempo leva…" + Organization.contactPoint |
-| 19 | Quanto tempo leva para implantar um sistema na barbearia? | FAQ "Quanto tempo leva para começar a usar?" |
-| 20 | O que é a Barber Agência e quanto custa? | FAQ "O que é…" + "Quanto custa…" + llms.txt |
-
-## Registro
-
-| # | Data | ChatGPT | Claude | Perplexity | Gemini | Google IA | Concorrentes citados | Erros |
-|---|---|---|---|---|---|---|---|---|
-| 1 | | | | | | | | |
-| 2 | | | | | | | | |
-| 3 | | | | | | | | |
-| 4 | | | | | | | | |
-| 5 | | | | | | | | |
-| 6 | | | | | | | | |
-| 7 | | | | | | | | |
-| 8 | | | | | | | | |
-| 9 | | | | | | | | |
-| 10 | | | | | | | | |
-| 11 | | | | | | | | |
-| 12 | | | | | | | | |
-| 13 | | | | | | | | |
-| 14 | | | | | | | | |
-| 15 | | | | | | | | |
-| 16 | | | | | | | | |
-| 17 | | | | | | | | |
-| 18 | | | | | | | | |
-| 19 | | | | | | | | |
-| 20 | | | | | | | | |
-
-Meta de 90 dias (proposta, não é promessa): aparecer (C ou M) em pelo menos 5 das 20 perguntas no Perplexity e no ChatGPT com busca, e **zero** respostas com erro (E) sobre NF-e, lembrete, SMS, teste grátis ou preço.
+Anote em cada célula: citou / não citou / citou com erro. Se citou com erro, copie a frase errada. Não preencha com suposição.
