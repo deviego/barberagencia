@@ -1,9 +1,10 @@
-import { SEO_FAQS } from "./faq";
+import { publicFaqs } from "./faq";
 import {
   CONTACT,
   CONTENT_UPDATED,
   FEATURES,
   LOGO_URL,
+  HOME_TITLE,
   META_DESCRIPTION,
   OG_IMAGE_URL,
   PLAN_FACTS,
@@ -53,7 +54,7 @@ export function LandingJsonLd() {
       "@type": "WebPage",
       "@id": `${SITE_URL}/#webpage`,
       url: `${SITE_URL}/`,
-      name: "Barber Agência — sistema para barbearia com agenda, fila por QR e mensalidade",
+      name: HOME_TITLE,
       description: META_DESCRIPTION,
       inLanguage: "pt-BR",
       isPartOf: { "@id": `${SITE_URL}/#website` },
@@ -80,7 +81,8 @@ export function LandingJsonLd() {
         description:
           `Até ${p.professionals} profissionais, ${p.monthlyMembers} clientes mensalistas, ` +
           `${p.bookingsPerMonth.toLocaleString("pt-BR")} agendamentos por mês` +
-          (p.queue ? ", com fila por QR code, totem e painel na TV" : "") +
+          (p.queue ? ", com fila por QR code, totem e painel na TV" : ", sem fila") +
+          (p.reminder ? " e com lembrete automático no WhatsApp da barbearia" : ", sem lembrete automático no WhatsApp") +
           (p.promoPrice
             ? `. Promoção de fim de ano: R$ ${p.promoPrice.toFixed(2).replace(".", ",")} por mês nos 2 primeiros meses.`
             : ".") +
@@ -103,7 +105,7 @@ export function LandingJsonLd() {
     {
       "@type": "FAQPage",
       "@id": `${SITE_URL}/#faq`,
-      mainEntity: SEO_FAQS.map((f) => ({
+      mainEntity: publicFaqs().map((f) => ({
         "@type": "Question",
         name: f.q,
         acceptedAnswer: { "@type": "Answer", text: f.a },

@@ -1,97 +1,96 @@
-# Relatório final — LLM SEO/GEO do barberagencia.com
+# Relatório LLM SEO/GEO — 15/12/2026
 
-Data: 27/10/2026 · Branch `llm-seo` (worktree `~/Documents/trabalho/barberagencia-llm-seo`), criada a partir de `main` @ 2ac65c1. **Sem push e sem deploy.**
+Branch `llm-seo`. Sem merge e sem deploy de produção. Build local: `npm run build` passou. HTML conferido com `next start` e `curl` (User-Agent GPTBot) em `/`, `/fila`, `/distribuidoras`, `/documentacao`, `/termos`, `/privacidade`, `/robots.txt`, `/sitemap.xml` e `/llms.txt`.
+
+A auditoria de 27/10/2026 está superada. A nota de antes é a de `llm-seo/AUDITORIA.md`.
 
 ## Notas
 
-| | Antes (produção) | Depois (branch `llm-seo`, build local) | Depois + correções da oferta e TODOs F1–F17 |
-|---|---|---|---|
-| Técnica (0–10) | **3,0** | **9,0** | 9,3 |
-| Conteúdo (0–10) | **3,5** | **5,5** | 8,0 (estimado) |
-
-A nota técnica "depois" foi conferida com `next start` local e `curl` com UA de GPTBot, ClaudeBot, PerplexityBot e Googlebot. O que falta para 10: SSR `no-store` em toda request (T10), `favicon` (T11), `sameAs`/fundador no JSON-LD (dados do Diego) e a meta description da home, que ainda tem a oferta velha até o merge da oferta.
-A nota de conteúdo só sobe de verdade quando as afirmações falsas (AUDITORIA F1–F17) saírem da landing.
-
-Critérios e evidências: `llm-seo/AUDITORIA.md`.
-
-## O que mudou (commits na `llm-seo`)
-
-| Commit | Mudança | Arquivos |
+| | Antes (produção = `main`) | Depois (build local desta branch) |
 |---|---|---|
-| `eeb94c7` | Descoberta e prompt | `llm-seo/DESCOBERTA.md`, `llm-seo/PROMPT.md` |
-| `605cc06` | `robots.txt` com regras explícitas para GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, Claude-SearchBot, PerplexityBot, Perplexity-User, Google-Extended, Googlebot, Bingbot e Applebot, e `Disallow` nas áreas privadas. `sitemap.xml` só com páginas públicas. `llms.txt` factual (inclui "o que a plataforma não faz"). O middleware passa a servir esses arquivos sem sessão e sem Supabase (antes iam para `/client/login`). `X-Robots-Tag: noindex, nofollow` em `/admin`, `/master`, `/distributor`, `/client`, `/rede`, `/b`, `/convite`, `/design-system` e `/api`. `htmlLimitedBots` para os bots de IA receberem title, description e canonical no `<head>`. | `src/app/robots.ts`, `src/app/sitemap.ts`, `public/llms.txt`, `src/middleware.ts`, `next.config.mjs`, `src/features/seo/site.ts` |
-| `f71762e` | Title, description e canonical em `/termos` e `/privacidade` | `src/app/(legal)/*/page.tsx` |
-| `89e333c` | FAQ em `<details>/<summary>`, renderizado no servidor, com todas as respostas no HTML (antes: 1 de 5). Mesmo visual, com a 1ª pergunta aberta. Pergunta como `<h3>`. Mais **11 perguntas answer-first** cobrindo as 20 perguntas: o que é, fila por QR, sem baixar app, mensalidade, preço, fidelidade, migração, WhatsApp, financeiro/comissão, prazo, pagamento. | `src/features/seo/faq.ts`, `src/features/landing/components/faq.tsx` |
-| `835abf1` | JSON-LD (`@graph`: Organization, WebSite, WebPage, SoftwareApplication com 3 Offers em BRL e FAQPage com as 11 perguntas novas). Canonical, Open Graph e Twitter na home. Aberturas answer-first no hero, em Benefícios, no App do cliente e no rodapé. | `src/features/seo/landing-json-ld.tsx`, `src/app/page.tsx` |
-| (este) | Auditoria, perguntas de teste, plano fora do site e relatório | `llm-seo/*.md` |
+| Técnica | 7,4 | 9,0 |
+| Conteúdo | 5,0 | 8,4 |
 
-**Conflito com a worktree da oferta:** simulei com `git merge-file` o merge de `src/app/page.tsx` contra as mudanças (ainda não commitadas) de `barberagencia-oferta-fim-de-ano` e não deu conflito. A `llm-seo` não toca em `content.ts`. A FAQ junta `FAQS` (da oferta, quando entrar) com as perguntas novas e descarta as duplicadas.
+Depois, técnica: HTML 9, robots 10, sitemap 9, metadados 9, JSON-LD 9, semântica 9, links 8. Média (9+10+9+9+9+9+8) / 7 = 9,0.
 
-### Antes → depois dos textos
+Depois, conteúdo: abertura 9, trechos citáveis 9, preço e limites 9, autor/data 6, cobertura das 20 perguntas 9. Média (9+9+9+6+9) / 5 = 8,4. A nota de autor não sobe: não há nome de autor no código, e não foi inventado.
 
-Detalhe completo em `AUDITORIA.md` → "Aberturas". Resumo:
+## O que mudou
 
-- **Hero.** Antes: "Agenda, mensalistas, financeiro, produtos e atendimento no mesmo lugar — com a sua marca, no seu domínio. Seu cliente agenda sozinho; você acompanha tudo em tempo real." Depois: "A Barber Agência é o sistema da barbearia com a sua marca: agenda online, fila por QR code com painel na TV, mensalidade com saldo de cortes, comanda e financeiro por barbeiro. Seu cliente agenda pelo link, sem baixar aplicativo; você acompanha tudo em tempo real."
-- **App do cliente.** Saiu o "domínio seus" (domínio próprio é só no Advance). Entrou "sem baixar nada" e "você confirma em até 10 minutos".
-- **Benefícios e rodapé:** frases que dizem o que é e para quem.
-- **Meta description da home:** ficou como proposta, porque a oferta reescreve essa linha. O texto novo já está no OG e no Twitter.
-
-## Verificação (FINAL)
-
-| Checagem | Resultado |
+| Arquivo | Mudança |
 |---|---|
-| `npm run typecheck` | ✅ sem erros |
-| `npm run build` | ✅ (`/robots.txt` e `/sitemap.xml` estáticos; o resto continua dinâmico) |
-| `npm run lint` | ⚠️ **não roda**. O projeto não tem configuração de ESLint e o `next lint` abre o assistente interativo (problema que já existia). TODO: configurar o ESLint (o `next lint` também está depreciado no Next 16). |
-| Testes | Não há suíte de testes da landing (só `test:import`, que não tem relação com esta mudança). |
-| `next start` local + `curl` (UA GPTBot/ClaudeBot/PerplexityBot/Googlebot) | `/robots.txt`, `/sitemap.xml` e `/llms.txt` → 200. `/admin/login` → `X-Robots-Tag: noindex`. Home: canonical, 8 tags OG e description no `<head>`. JSON-LD com 5 entidades e 11 perguntas. 16 `<details>` com resposta no HTML. Texto visível sem JS: de cerca de 7,5 mil para cerca de 12 mil caracteres. |
+| `src/app/sitemap.ts` | Uma entrada de `/fila`. Home e `/llms.txt` com `lastmod` 15/12/2026. `/documentacao` permanece 27/10/2026. |
+| `src/app/fila/page.tsx` | Canonical e `og:url` absolutos (`https://www.barberagencia.com/fila`). |
+| `src/app/layout.tsx` | `metadataBase` no domínio oficial. Title default “Barber Agência — fila, agenda e WhatsApp para barbearias”. Template `%s`, para o título próprio de cada página continuar igual. |
+| `src/features/seo/site.ts` | Abertura, meta, título e lista de recursos com lembrete automático, sem antecedência em horas. `CONTENT_UPDATED` = 2026-12-15. |
+| `src/features/seo/faq.ts` | Respostas de preço e WhatsApp alinhadas ao lembrete. Seis perguntas novas, uma por lacuna da lista. `publicFaqs()` é a lista única. |
+| `src/features/seo/landing-json-ld.tsx` | FAQPage com as mesmas 24 perguntas do HTML. Offer do Personal sem fila e sem lembrete; Essencial e Advance com os dois. |
+| `src/features/landing/components/faq.tsx` | Usa `publicFaqs()`. Aceita `items` opcional, no mesmo formato que o PR #283 vai passar. |
+| `src/app/page.tsx` | Metadados saem de `LANDING_SEO_METADATA`. H1 e o parágrafo de abertura, só o texto. |
+| `src/features/landing/content.ts` | Card de WhatsApp e a pergunta da marca citam o lembrete e o link sem app. |
+| `src/features/landing/components/landing-footer.tsx` | Resumo com os três pilares e a data 15/12/2026. |
+| `public/llms.txt` | Tira a frase falsa de que não há lembrete. Mantém “não envia SMS”, sem campanha em massa, sem NF-e, sem gateway, sem bot, sem rede e sem teste grátis. |
+| `src/middleware.ts` | Comentário: `/llms-full.txt` segue liberado para 404, sem arquivo novo. |
+| `llm-seo/AUDITORIA.md`, `FORA-DO-SITE.md`, `PERGUNTAS-TESTE.md` | Fases 3, 4 e 6. |
 
-O teste local usou variáveis Supabase **falsas** (`http://127.0.0.1:9`), sem acesso a `.env` nem ao Supabase de produção.
+`robots.ts` não mudou: os bots pedidos já estavam liberados.
 
-## TODOs para o Diego
+## Frases — antes e depois
 
-1. **Afirmações falsas na landing** (AUDITORIA F1–F17, com arquivo e linha): +38%, −72%, lembretes, SMS, cobrança no cartão, bot IA, campanhas, NF-e, venda direta, API, lista de espera. Decidir quem remove: a worktree da oferta ou a `llm-seo` depois do merge dela. **É o item de maior impacto:** as IAs vão repetir o que está no site.
-2. **Meta description da home:** depois do merge da oferta, trocar pela versão answer-first (proposta na AUDITORIA).
-3. **"O que a plataforma não faz" no `llms.txt`:** está lá por honestidade e para evitar que a IA invente recursos. Confirmar se quer manter (recomendo) e lembrar que contradiz a landing atual até o item 1 ser resolvido.
-4. **Fim da promoção:** quando acabar, atualizar `PLAN_FACTS`/`promoPrice` em `src/features/seo/site.ts`, a resposta "Quanto custa" em `src/features/seo/faq.ts` e `public/llms.txt`.
-5. **Dados para o schema e para os diretórios:** Instagram, YouTube e LinkedIn oficiais (`sameAs`), nome público do fundador, CNPJ/razão social se quiser exibir, e autorização da Max Estilo e da Oliveira 01 para serem citadas no site.
-6. **Avisos automáticos de WhatsApp** (pendência nº 1 das skills): o FAQ diz que existem, sem atrelar a plano. Confirmar.
-7. **ESLint:** configurar.
-8. **Performance para bots (T10):** autorizar estudo para servir a landing estática/ISR (o root layout lê cookies para resolver o tenant).
-9. **Favicon/ícone da marca:** `favicon.ico` dá 404.
-10. Depois do deploy: enviar o sitemap no Google Search Console e no Bing Webmaster Tools.
+Abertura da home:
 
-## Páginas novas propostas (não criadas, aguardam ok)
+- Antes: “A barbearia inteira em uma plataforma.” / “A Barber Agência é o sistema da barbearia com a sua marca: agenda online, fila por QR code com painel na TV…”
+- Depois: “Fila, agenda e WhatsApp.” / “A Barber Agência é uma plataforma para barbearias no Brasil. O cliente entra na fila pelo QR ou totem, agenda pelo link com a logo e as cores da barbearia, sem baixar aplicativo, e recebe aviso e lembrete automático no WhatsApp da própria barbearia.”
 
-| URL | Título | Outline (answer-first, só fatos das skills) |
-|---|---|---|
-| `/fila-por-qr-code-barbearia` | Fila por QR code e senha na TV para barbearia | O que é (2 frases) · como o cliente usa (QR, totem, celular, TV) · como o dono acompanha · para quem atende por ordem de chegada · planos (Essencial e Advance) · o que não faz (não mostra "quantos faltam", sem impressão de senha) · FAQ · CTA WhatsApp |
-| `/sistema-mensalidade-barbearia` | Mensalidade e clube do corte com saldo de cortes | O que é · plano livre × fixo · saldo visível ao cliente · cancelamento devolve o corte · pagamento no balcão (sem cobrança automática) · limites de mensalistas por plano · FAQ |
-| `/migrar-de-outro-sistema` | Como migrar do AppBarber, Trinks, Booksy ou BestBarbers | Resposta direta (a equipe importa, sem custo) · passo a passo da exportação por sistema (do `barber-concorrentes` e da importação) · o que vem (clientes) e o que não vem · convite para os clientes · prazo · FAQ |
-| `/precos` | Preços da Barber Agência | Tabela honesta dos 3 planos (sem NF-e/API/bot) · como escolher pelo número de profissionais · condições (sem adesão, setup, migração; PIX; cancelamento) · promoção vigente · FAQ de preço |
-| `/sobre` | Quem é a Barber Agência | Fundador ex-barbeiro · suporte humano · clientes que podem ser citados · contato · data de atualização (autor e E-E-A-T) |
+Title:
 
-Cada página teria metadata própria, JSON-LD (`WebPage` + `FAQPage`), entrada no sitemap e link no rodapé.
+- Antes: “Barber Agência — a barbearia inteira em uma plataforma”. Root: “Barbearia — Agendamento”.
+- Depois: “Fila, agenda e WhatsApp com a sua marca | Barber Agência”. Root, só onde a página não define título: “Barber Agência — fila, agenda e WhatsApp para barbearias”. `/termos`, `/privacidade`, `/fila` e `/distribuidoras` mantiveram o título que já tinham.
+
+`llms.txt`:
+
+- Antes: “Não envia lembrete automático antes do horário nem SMS.”
+- Depois: “Não envia SMS.” O lembrete automático está na lista do que a plataforma faz, no Essencial e no Advance, sem “1 hora”.
+
+## Conferência do HTML local
+
+- `/` 200. Um H1. 24 perguntas e 24 respostas no HTML. JSON-LD com 24 `Question` e `dateModified` 2026-12-15. A palavra “lembrete automático” está no HTML. “1 hora” não está.
+- `/fila` 200. Canonical `https://www.barberagencia.com/fila`.
+- `/robots.txt` 200, com GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot e Google-Extended.
+- `/sitemap.xml` 200, `/fila` uma vez.
+- `/llms.txt` 200, com as duas linhas de clientes que já existiam, sem nome novo.
+- `/llms-full.txt` 404, página de não encontrado do Next, sem redirect para `/client/login`.
+- `/distribuidoras`, `/termos` e `/privacidade` 200, títulos próprios preservados.
+- `/documentacao` 200, título antigo de propósito.
+
+## TODO(Diego)
+
+1. **Clientes no `llms.txt`.** As duas linhas que já estavam foram mantidas, sem ampliação: “Barbearia Max Estilo: cliente e embaixadora da Barber Agência.” e “Barbearia Oliveira 01: usa a plataforma em produção.” No código, Oliveira 01 é seed, mock e template de e-mail. Max Estilo não aparece no produto, só nesse arquivo e nos markdowns antigos de `llm-seo/`. Confirmar ou mandar apagar. Não foram citadas no plano fora do site.
+2. **Organization.** `sameAs` (Instagram, YouTube, LinkedIn, Google Perfil da Empresa), CNPJ/razão social e fundador continuam TODO no JSON-LD. Sem isso a nota de autoria fica em 6.
+3. **Fim da promoção de Personal e Essencial.** Não há data no código. A Só Fila tem data: 31/12/2026. Quando a de fim de ano acabar, atualizar preços e o FAQ.
+4. **Antecedência do lembrete.** O texto diz “lembrete automático” e não diz 1 h, 2 h ou 24 h. Quando o envio de cerca de 1 hora estiver confirmado em produção, `SHOW_APPOINTMENT_REMINDER_1H` (no PR #283) pode passar a `true`.
+5. **`/documentacao`.** O manual não contém o nome Barber Agência. O título ficou “Documentação — Plataforma Barbearia”.
+
+## Merge com o PR #283
+
+Aberto, sem merge: https://github.com/deviego/barberagencia/pull/283
+
+Arquivos que os dois PRs mexem: `src/app/page.tsx`, `src/features/landing/content.ts`, `src/features/landing/components/faq.tsx`, `src/features/seo/faq.ts`, `src/features/seo/landing-json-ld.tsx`.
+
+O #283 reescreve a home inteira e acrescenta, na pergunta de WhatsApp, a frase “Horário confirmado também recebe um lembrete automático no WhatsApp da barbearia.” Essa frase agora já está na resposta base. No merge, ficar com uma das duas, não com as duas coladas. O `Faq` desta branch aceita `items` opcional, que é o que a home curta do #283 passa. Se essa home mostrar só 6 perguntas, as outras 18 precisam continuar em algum HTML público (o default de `publicFaqs()`), senão o JSON-LD e a página divergem de novo.
+
+O H1 desta branch (“Fila, agenda / e WhatsApp”) usa as mesmas classes do H1 antigo. O #283 troca o bloco do hero. O conflito de `page.tsx` é esperado.
 
 ## Roadmap de 90 dias
 
-**Semanas 1–2**
-- Merge da oferta → remover F1–F17 → merge da `llm-seo` → deploy (com o ok do Diego).
-- Rodar a linha de base de `PERGUNTAS-TESTE.md` **antes** do deploy.
-- Search Console + Bing Webmaster com o sitemap. Google Perfil da Empresa. Bio do Instagram com o texto-padrão.
+Ações, não estimativa de engenharia.
 
-**Semanas 3–6**
-- Criar as páginas `/fila-por-qr-code-barbearia`, `/precos` e `/migrar-de-outro-sistema` (se aprovadas).
-- Diretórios (B2B Stack, Capterra/GetApp, G2) e Reclame Aqui. 3 vídeos curtos no YouTube.
-- Pedir avaliações reais aos clientes ativos.
-- Remedir as 20 perguntas na semana 6.
+- **Agora.** Revisar este PR. Decidir os TODOs 1 a 3 antes de ir para produção. Não fazer merge automático por cima do #283.
+- **Quando o #283 entrar.** Resolver a frase duplicada do lembrete e manter as respostas das 20 perguntas no HTML, não só no JSON-LD.
+- **Primeiros 30 dias.** Diego abre ou corrige o Google Perfil da Empresa com a descrição do `llms.txt`. Sem review inventado.
+- **Dias 30 a 60.** Fichas em diretório de software com os mesmos preços e os mesmos “não faz”. Respostas pontuais em fórum onde o Diego já fala, com link para a página que responde.
+- **Dias 60 a 90.** Preencher `llm-seo/PERGUNTAS-TESTE.md` nas cinco IAs. Se alguma citar teste grátis, SMS, NF-e ou “1 hora”, corrigir o texto que ela leu. Repetir a medição, sem publicar número de tráfego que não exista.
 
-**Semanas 7–12**
-- Páginas `/sistema-mensalidade-barbearia` e `/sobre`. Caso da Max Estilo (com autorização).
-- Pauta de imprensa do setor. Respostas em comunidades como Diego.
-- Estudo de landing estática (T10). Configurar ESLint.
-- Remedir na semana 12 e comparar com a meta de `PERGUNTAS-TESTE.md`.
+## Verificação
 
-## Arquivos
-
-`llm-seo/DESCOBERTA.md` · `llm-seo/PROMPT.md` · `llm-seo/AUDITORIA.md` · `llm-seo/PERGUNTAS-TESTE.md` · `llm-seo/FORA-DO-SITE.md` · `llm-seo/RELATORIO.md`
+`npm run build` concluiu (Next.js 15.5.29). Os avisos de lint do build são de arquivos que este PR não mexe. `npx tsc --noEmit` passou. GitHub Actions deve falhar por billing, como em `main`; isso não é regressão deste PR.

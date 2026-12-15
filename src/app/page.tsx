@@ -32,12 +32,7 @@ import {
   WA_MESSAGES,
 } from "@/features/landing/content";
 
-export const metadata: Metadata = {
-  ...LANDING_SEO_METADATA,
-  title: "Barber Agência — a barbearia inteira em uma plataforma",
-  description:
-    "Plataforma white-label para barbearias: agenda online, fila por QR code com painel na TV, mensalidade com saldo de cortes, comanda e financeiro por barbeiro. Sem adesão e sem custo de setup.",
-};
+export const metadata: Metadata = LANDING_SEO_METADATA;
 
 const H2 = "font-display font-black uppercase leading-[0.98] text-[40px] sm:text-[52px] lg:text-[56px]";
 const OVERLINE = "text-[12px] font-semibold uppercase tracking-[0.12em] text-accent";
@@ -67,14 +62,14 @@ export default function LandingPage() {
               <strong className="font-bold text-accent">Promoção de fim de ano</strong> · 2 primeiros meses a partir de R$ 69,90
             </div>
             <h1 className="m-0 max-w-[900px] font-display text-[46px] font-black uppercase leading-[0.92] tracking-[0.01em] sm:text-[68px] lg:text-[86px]">
-              A barbearia inteira
+              Fila, agenda
               <br />
-              em <span className="lv2-grad">uma plataforma</span>
+              e <span className="lv2-grad">WhatsApp</span>
             </h1>
             <p className="m-0 max-w-[620px] text-[17px] leading-[1.55] text-text-2 sm:text-[18px]">
-              A Barber Agência é o sistema da barbearia com a sua marca: agenda online, fila por QR code com painel na
-              TV, mensalidade com saldo de cortes, comanda e financeiro por barbeiro. Seu cliente agenda pelo link, sem
-              baixar aplicativo; você acompanha tudo em tempo real.
+              A Barber Agência é uma plataforma para barbearias no Brasil. O cliente entra na fila pelo QR ou totem,
+              agenda pelo link com a logo e as cores da barbearia, sem baixar aplicativo, e recebe aviso e lembrete
+              automático no WhatsApp da própria barbearia. Fila e lembrete automático estão no Essencial e no Advance.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <WhatsAppCta

@@ -7,10 +7,16 @@ import { getCurrentTenant } from "@/lib/tenant/resolve";
 import { brandingStyle } from "@/lib/tenant/branding-style";
 import { headers } from "next/headers";
 import { NEUTRAL_BRAND_HEADER } from "@/lib/supabase/area";
+import { META_DESCRIPTION, SITE_URL } from "@/features/seo/site";
 
 export const metadata: Metadata = {
-  title: "Barbearia — Agendamento",
-  description: "Plataforma white-label de agendamento e fidelização para barbearias.",
+  metadataBase: new URL(SITE_URL),
+  // `%s` deixa o título que a página definiu como está. O default só aparece onde não há título próprio.
+  title: {
+    default: "Barber Agência — fila, agenda e WhatsApp para barbearias",
+    template: "%s",
+  },
+  description: META_DESCRIPTION,
 };
 
 export default async function RootLayout({

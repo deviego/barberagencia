@@ -1,17 +1,17 @@
 import { Minus, Plus } from "lucide-react";
-import { FAQS } from "@/features/landing/content";
-import { SEO_FAQS } from "@/features/seo/faq";
+import { publicFaqs } from "@/features/seo/faq";
 
 /**
  * FAQ em <details>/<summary>: todas as respostas vão no HTML do servidor (legíveis por buscadores e IAs sem JS),
  * abrir/fechar é nativo do navegador. Mesmo visual do acordeão anterior; a 1ª pergunta começa aberta.
+ * `items` opcional: a home curta do PR #283 passa um recorte; sem ele, vale a lista pública inteira.
  */
-export function Faq() {
-  const items = [...FAQS, ...SEO_FAQS.filter((s) => !FAQS.some((f) => f.q === s.q))];
+export function Faq({ items }: { items?: { q: string; a: string }[] }) {
+  const list = items ?? publicFaqs();
 
   return (
     <div className="flex flex-col gap-2.5">
-      {items.map((f, i) => (
+      {list.map((f, i) => (
         <details
           key={f.q}
           open={i === 0}
