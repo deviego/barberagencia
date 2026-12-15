@@ -18,8 +18,20 @@ function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
+/** Data real do fim, no fuso de Brasília. Null se `endsAt` não for uma data. */
+export function formatPromoEndDate(endsAt: string): string | null {
+  const date = new Date(endsAt);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
 /**
- * Contagem regressiva da promoção Só Fila.
+ * Contagem regressiva. O texto sempre diz a data de `endsAt` (não inventa prazo).
  * Respeita prefers-reduced-motion (sem pulso; só atualiza o número).
  */
 export function PromoCountdown({
@@ -31,6 +43,7 @@ export function PromoCountdown({
   label?: string;
 }) {
   const end = new Date(endsAt).getTime();
+  const endDateLabel = formatPromoEndDate(endsAt);
   const [parts, setParts] = useState<Parts | null>(null);
   const [reduced, setReduced] = useState(false);
 
@@ -49,10 +62,17 @@ export function PromoCountdown({
     };
   }, [end]);
 
+  const dateLine = endDateLabel ? (
+    <time dateTime={endsAt} className="text-[13px] font-semibold text-text">
+      {endDateLabel}
+    </time>
+  ) : null;
+
   if (!parts) {
     return (
-      <div className="flex h-[52px] items-center justify-center rounded-md border border-border bg-elevated px-3 text-[12px] text-text-muted">
-        {label}…
+      <div className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-md border border-border bg-elevated px-3 py-2.5 text-center text-[12px] text-text-muted">
+        <span>{label}</span>
+        {dateLine}
       </div>
     );
   }
@@ -72,9 +92,10 @@ export function PromoCountdown({
       aria-live="polite"
       aria-atomic="true"
     >
-      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">
+      <span className="text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">
         {done ? "Promoção encerrada" : label}
       </span>
+      {dateLine}
       {!done && (
         <div className="flex items-stretch gap-1.5 sm:gap-2">
           {cells.map((c, i) => (

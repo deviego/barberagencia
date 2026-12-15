@@ -1,10 +1,9 @@
-import { SEO_FAQS } from "./faq";
+import { HOME_DESCRIPTION, HOME_TITLE, homeFaqs } from "@/features/landing/home-content";
 import {
   CONTACT,
   CONTENT_UPDATED,
   FEATURES,
   LOGO_URL,
-  META_DESCRIPTION,
   OG_IMAGE_URL,
   PLAN_FACTS,
   SITE_NAME,
@@ -53,8 +52,8 @@ export function LandingJsonLd() {
       "@type": "WebPage",
       "@id": `${SITE_URL}/#webpage`,
       url: `${SITE_URL}/`,
-      name: "Barber Agência — sistema para barbearia com agenda, fila por QR e mensalidade",
-      description: META_DESCRIPTION,
+      name: HOME_TITLE,
+      description: HOME_DESCRIPTION,
       inLanguage: "pt-BR",
       isPartOf: { "@id": `${SITE_URL}/#website` },
       about: { "@id": appId },
@@ -103,7 +102,7 @@ export function LandingJsonLd() {
     {
       "@type": "FAQPage",
       "@id": `${SITE_URL}/#faq`,
-      mainEntity: SEO_FAQS.map((f) => ({
+      mainEntity: homeFaqs().map((f) => ({
         "@type": "Question",
         name: f.q,
         acceptedAnswer: { "@type": "Answer", text: f.a },
