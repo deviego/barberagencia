@@ -20,16 +20,19 @@ import { BarbershopReport } from "@/features/platform/components/barbershop-repo
 import { getTenantAdminAccess } from "@/features/platform/admin-access-actions";
 import { AdminAccessPanel } from "@/features/platform/components/admin-access-panel";
 import { formatBRL } from "@/lib/utils";
+import { getMasterDisparos } from "@/features/disparos/data";
+import { MasterAddonPanel } from "@/features/disparos/components/master-addon-panel";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [t, contract, upgradeReqs, queueConfig, billing, adminAccess] = await Promise.all([
+  const [t, contract, upgradeReqs, queueConfig, billing, adminAccess, disparos] = await Promise.all([
     getTenantDetail(id),
     getTenantContractById(id),
     getUpgradeRequestsForTenant(id),
     getQueueConfig(id),
     getSaasBilling(id),
     getTenantAdminAccess(id),
+    getMasterDisparos(id),
   ]);
   if (!t) notFound();
   const contractView = buildContractView(contract);
@@ -169,6 +172,8 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       </Section>
 
       <MasterPlanPanel tenantId={t.id} plan={t.saasPlan} requests={upgradeReqs} />
+
+      {disparos && <MasterAddonPanel tenantId={t.id} state={disparos} />}
 
       {billing && <MasterBillingPanel tenantId={t.id} billing={billing} />}
 

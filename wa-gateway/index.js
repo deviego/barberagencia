@@ -7,6 +7,7 @@ import { timingSafeEqual } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion } from "@whiskeysockets/baileys";
 import { makeSupabaseAuthState } from "./auth-state.js";
+import { paceDecision, PACED_MAX_WAIT_MS } from "./pace.js";
 
 /** Compara strings em tempo constante (mitiga timing attack). */
 function safeEqual(a, b) {
@@ -424,29 +425,72 @@ async function resolveJid(sock, phone) {
   return { jid: `${num}@s.whatsapp.net`, exists: false };
 }
 
-app.post("/sessions/:tenantId/send", async (req, res) => {
-  const { phone, message } = req.body || {};
-  if (!phone || !message) return res.status(400).json({ error: "phone/message obrigatórios" });
+/** Envio imediato. O lembrete automático e os avisos da agenda usam este caminho. */
+async function deliverText(tenantId, phone, message) {
   try {
-    const cur = sessions.get(req.params.tenantId);
+    const cur = sessions.get(tenantId);
     if (cur && cur.status === "disconnected") cur.attempts = 0; // dá nova chance
-    await ensureSession(req.params.tenantId);
-    const s = await waitConnected(req.params.tenantId, 15_000);
+    await ensureSession(tenantId);
+    const s = await waitConnected(tenantId, 15_000);
     if (s?.status !== "connected" || !s.sock) {
-      return res.status(409).json({ error: s?.status === "disconnected" ? "needs_reconnect" : "not_connected", status: s?.status ?? "disconnected" });
+      return {
+        status: 409,
+        body: { error: s?.status === "disconnected" ? "needs_reconnect" : "not_connected", status: s?.status ?? "disconnected" },
+      };
     }
     const { jid, exists } = await resolveJid(s.sock, phone);
     if (exists === false) {
-      log.warn({ tenant: req.params.tenantId, phone }, "número não está no WhatsApp");
-      return res.status(422).json({ error: "not_on_whatsapp" });
+      log.warn({ tenant: tenantId, phone }, "número não está no WhatsApp");
+      return { status: 422, body: { error: "not_on_whatsapp" } };
     }
     const result = await s.sock.sendMessage(jid, { text: message });
     if (result?.key?.id && result.message) cacheMsg(result.key.id, result.message);
-    res.json({ ok: true, jid, id: result?.key?.id ?? null });
+    return { status: 200, body: { ok: true, jid, id: result?.key?.id ?? null } };
   } catch (e) {
     log.error(e, "send");
-    res.status(500).json({ error: "send_failed" });
+    return { status: 500, body: { error: "send_failed" } };
   }
+}
+
+app.post("/sessions/:tenantId/send", async (req, res) => {
+  const { phone, message } = req.body || {};
+  if (!phone || !message) return res.status(400).json({ error: "phone/message obrigatórios" });
+  const out = await deliverText(req.params.tenantId, phone, message);
+  res.status(out.status).json(out.body);
+});
+
+/**
+ * Disparo do pacote (lembrete sob demanda e massa). Reserva o intervalo na hora,
+ * espera no máximo PACED_MAX_WAIT_MS e só então chama o mesmo deliverText.
+ * O /send acima não passa por aqui.
+ */
+const paceLog = new Map();
+
+app.post("/sessions/:tenantId/send-paced", async (req, res) => {
+  const { phone, message } = req.body || {};
+  if (!phone || !message) return res.status(400).json({ error: "phone/message obrigatórios" });
+  const tenantId = req.params.tenantId;
+  const now = Date.now();
+  const state = paceLog.get(tenantId) ?? { stamps: [], lastAttemptAt: 0 };
+  const decision = paceDecision(state, now);
+  if (!decision.ok) {
+    return res.status(429).json({ error: "paced_limited", reason: decision.reason, retryAfterMs: decision.retryAfterMs });
+  }
+  if (decision.waitMs > PACED_MAX_WAIT_MS) {
+    return res.status(429).json({ error: "paced_gap", reason: "gap", retryAfterMs: decision.waitMs });
+  }
+  // Reserva síncrona: outro disparo da mesma barbearia espera o intervalo.
+  state.lastAttemptAt = now + decision.waitMs;
+  paceLog.set(tenantId, state);
+  if (decision.waitMs > 0) await sleep(decision.waitMs);
+  const out = await deliverText(tenantId, phone, message);
+  if (out.status === 200) {
+    const saved = paceLog.get(tenantId) ?? state;
+    const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+    saved.stamps = [...(saved.stamps ?? []), Date.now()].filter((t) => t > cutoff);
+    paceLog.set(tenantId, saved);
+  }
+  res.status(out.status).json(out.body);
 });
 
 /** Diagnóstico: confere se um número existe no WhatsApp e qual o JID real. */

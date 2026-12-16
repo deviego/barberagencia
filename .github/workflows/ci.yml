@@ -19,6 +19,7 @@ jobs:
       - run: npm run lint
       # Guardas de destino, manifesto do ci-order.txt e semeadura de teste. Sem banco e sem rede.
       - run: node --test scripts/lib/
+      - run: node scripts/test-disparos-entitlement.mjs
       - name: Build
         run: npm run build
         env:
