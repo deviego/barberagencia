@@ -10,6 +10,7 @@ import { ServiceTimer } from "@/components/service-timer";
 import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { formatBRL, cn } from "@/lib/utils";
 import { startService, addComandaItem, removeComandaItem, finalizeComanda } from "@/features/admin/actions";
+import { FalarComCliente } from "@/features/admin/components/falar-com-cliente";
 import { applyComandaOp, type ComandaOp } from "@/features/admin/optimistic";
 
 function reduceComandas(list: Comanda[], op: ComandaOp) {
@@ -53,9 +54,23 @@ const METHODS = [
   { value: "CASH", label: "Dinheiro" },
 ];
 
-function nameOf(c: Comanda) {
-  return one(c.clients as { name: string }[] | { name: string })?.name ?? "Cliente";
+interface ClientRef {
+  name: string;
+  phone?: string | null;
 }
+
+function clientOf(c: Comanda): ClientRef | null {
+  return one(c.clients as ClientRef[] | ClientRef | null);
+}
+
+function nameOf(c: Comanda) {
+  return clientOf(c)?.name ?? "Cliente";
+}
+
+function phoneOf(c: Comanda) {
+  return clientOf(c)?.phone ?? null;
+}
+
 function itemsOf(c: Comanda) {
   return c.appointment_items ?? [];
 }
@@ -221,6 +236,7 @@ export function ComandaPanel({
       >
         {selected && (
           <div className="flex flex-col gap-4">
+            <FalarComCliente phone={phoneOf(selected)} />
             {(() => {
               const child = one(selected.children as { name: string; age?: number | null }[] | { name: string; age?: number | null } | null);
               return child ? (
