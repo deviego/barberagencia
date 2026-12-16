@@ -23,6 +23,7 @@
     "node_modules",
     "src/features/integrations/marcflow-barbearia.test.ts",
     "src/features/admin/optimistic.test.ts",
-    "src/features/queue/optimistic.test.ts"
+    "src/features/queue/optimistic.test.ts",
+    "src/lib/phone.test.ts"
   ]
 }

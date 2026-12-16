@@ -16,6 +16,7 @@ import { FixedSlotFields, timeToMin, type FixedSlot } from "@/features/admin/com
 import { AssignCombo } from "@/features/admin/components/assign-combo";
 import { formatBRL, getInitials } from "@/lib/utils";
 import { ClientNotebook } from "@/features/client-notes/components/client-notebook";
+import { FalarComCliente } from "@/features/admin/components/falar-com-cliente";
 
 function one<T>(rel: T | T[] | null | undefined): T | null {
   if (!rel) return null;
@@ -214,14 +215,14 @@ export function ClientDetail({ clientId }: { clientId: string }) {
   return (
     <div className="flex flex-col gap-5">
       {/* Cabeçalho + foto */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-3">
         <AvatarUpload
           current={client.avatar_url}
           fallback={getInitials(client.name)}
           folder={`clients/${client.id}`}
           onChange={(url) => updateClientAvatar(client.id, url)}
         />
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="text-body font-semibold text-text">{client.name}</span>
             {data.children.length > 0 && (
@@ -231,6 +232,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
             )}
           </div>
           <div className="text-caption text-text-muted">{client.email || client.phone || "—"}</div>
+          <FalarComCliente phone={client.phone} className="mt-2" />
         </div>
       </div>
 
