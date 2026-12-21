@@ -62,3 +62,60 @@ export async function prepareReset(admin: Admin, identifier: string): Promise<Re
   if (!target || isTechnicalEmail(target) || !isEmail(target)) return null;
   return { userId, contactEmail: target, tenantId: (c?.tenant_id as string | null) ?? null, hashedToken };
 }
+
+export type ResetAccount = {
+  userId: string;
+  authEmail: string;
+  hashedToken: string;
+  /** E-mail que pode receber o link (contato CONFIRMADO ou e-mail real de conta antiga). null = sem e-mail utilizável. */
+  contactEmail: string | null;
+  /** Telefone da ficha de cliente (para mandar o link pelo WhatsApp da barbearia). */
+  phone: string | null;
+  clientTenantId: string | null;
+  name: string | null;
+};
+
+/**
+ * Igual a prepareReset, mas não exige e-mail: devolve a conta (com o código de uso único) mesmo
+ * quando ela só tem telefone, para o link poder sair pelo WhatsApp. null quando não há conta.
+ * A regra de qual e-mail pode receber o link é a mesma de prepareReset.
+ */
+export async function lookupResetAccount(
+  admin: Admin,
+  identifier: string,
+  preferredTenantId: string | null
+): Promise<ResetAccount | null> {
+  const authEmail = await loginEmailFor(admin, identifier);
+  if (!authEmail) return null;
+
+  const { data: link, error } = await admin.auth.admin.generateLink({ type: "recovery", email: authEmail });
+  const userId = link?.user?.id;
+  const hashedToken = link?.properties?.hashed_token;
+  if (error || !userId || !hashedToken) return null;
+
+  const [{ data: p }, { data: cs }] = await Promise.all([
+    admin.from("profiles").select("contact_email, contact_email_verified_at, phone, full_name").eq("id", userId).maybeSingle(),
+    admin
+      .from("clients")
+      .select("tenant_id, phone, name, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true }),
+  ]);
+  const verifiedContact = p?.contact_email_verified_at ? ((p.contact_email as string | null) ?? null) : null;
+  const emailTarget = (verifiedContact ?? (isTechnicalEmail(authEmail) ? null : authEmail))?.toLowerCase() ?? null;
+  const contactEmail =
+    emailTarget && !isTechnicalEmail(emailTarget) && isEmail(emailTarget) ? emailTarget : null;
+
+  const rows = (cs ?? []) as { tenant_id: string | null; phone: string | null; name: string | null }[];
+  const client = (preferredTenantId && rows.find((c) => c.tenant_id === preferredTenantId)) || rows[0] || null;
+  const phone = (client?.phone as string | null) || (p?.phone as string | null) || null;
+  return {
+    userId,
+    authEmail,
+    hashedToken,
+    contactEmail,
+    phone,
+    clientTenantId: (client?.tenant_id as string | null) ?? null,
+    name: (client?.name as string | null) || (p?.full_name as string | null) || null,
+  };
+}
