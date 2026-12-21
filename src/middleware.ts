@@ -15,7 +15,7 @@ function applyRefCookie(request: NextRequest, res: NextResponse): NextResponse {
 /** Rotas públicas (sem sessão). Todo o resto exige login. */
 const PUBLIC_PREFIXES = [
   "/client/login", "/client/cadastro", "/client/otp", "/client/recuperar-senha", "/client/redefinir-senha", "/client/auth",
-  "/admin/login", "/admin/auth", "/admin/redefinir-senha",
+  "/admin/login", "/admin/auth", "/admin/redefinir-senha", "/admin/recuperar-senha",
   "/master/login", "/master/auth",
   "/distributor/login", "/distributor/auth",
   "/b",

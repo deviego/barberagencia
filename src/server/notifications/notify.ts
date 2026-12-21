@@ -518,6 +518,27 @@ export async function notifyPasswordReset(email: string, link: string, tenantId:
   return sendEmail({ to: email, subject: `Nova senha na ${brand.name}`, html, fromName: brand.name });
 }
 
+/**
+ * Link de recuperação de senha pelo WhatsApp da própria barbearia. O link abre uma página que só
+ * usa o código quando a pessoa toca no botão (a prévia do link no WhatsApp não gasta o código).
+ */
+export async function notifyPasswordResetWhatsApp(input: {
+  phone: string;
+  link: string;
+  tenantId: string;
+  name?: string | null;
+}): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const brand = await brandFor(input.tenantId);
+  const nome = (input.name ?? "").trim().split(/\s+/)[0];
+  const msg =
+    `✂️ *${brand.name}*\n` +
+    `*RECUPERAR SENHA*\n\n` +
+    `${nome ? `${nome}, r` : "R"}ecebemos um pedido para criar uma nova senha. 🔑\n\n` +
+    `👉 ${input.link}\n\n` +
+    `Se não foi você, ignore esta mensagem: a sua senha continua a mesma.`;
+  return sendWhatsApp(input.phone, msg, input.tenantId);
+}
+
 export async function notifyWelcome(
   email: string,
   name: string,
