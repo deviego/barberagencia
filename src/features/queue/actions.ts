@@ -34,6 +34,8 @@ export async function leaveQueue(entryId: string) {
   if (error) return { ok: false as const, error: error.message };
   revalidatePath("/client/fila");
   revalidatePath("/client");
+  revalidatePath("/admin/fila");
+  revalidatePath("/admin/pedidos");
   return { ok: true as const };
 }
 
@@ -85,6 +87,7 @@ export async function startQueue(
 
   revalidatePath("/admin/fila");
   revalidatePath("/admin/pedidos");
+  revalidatePath("/admin/agenda");
   return { ok: true as const, appointmentId: data as string };
 }
 
@@ -161,15 +164,72 @@ export async function finishQueue(id: string) {
   return { ok: true as const };
 }
 
-/** Admin: remove da fila (não veio / desistiu). */
+const QUEUE_COMANDA_ERRORS: [RegExp, string][] = [
+  [/QUEUE_FORBIDDEN/, "Sem permissão para esta senha."],
+  [/QUEUE_ENTRY_NOT_FOUND/, "Senha não encontrada."],
+  [/QUEUE_ENTRY_NOT_WAITING/, "Esta senha não está mais aguardando."],
+];
+
+function queueComandaError(message: string, fallback: string) {
+  return QUEUE_COMANDA_ERRORS.find(([re]) => re.test(message))?.[1] ?? fallback;
+}
+
+export type QueueComandaItem = {
+  id: string;
+  kind: string;
+  name: string;
+  price_brl: number;
+  qty: number;
+  covered_by_plan: boolean;
+};
+
+/** Admin: abre a comanda da senha que ainda espera, sem iniciar o atendimento. */
+export async function openQueueComanda(entryId: string) {
+  const user = await getSessionUser();
+  if (!user?.role || !user.tenantId || !isUnitAdmin(user.role)) {
+    return { ok: false as const, error: "Sem permissão para esta senha." };
+  }
+  if (typeof entryId !== "string" || !entryId) return { ok: false as const, error: "Senha não encontrada." };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("open_queue_comanda", { p_entry_id: entryId });
+  if (error) {
+    return { ok: false as const, error: queueComandaError(error.message, "Não foi possível abrir a comanda. Tente de novo.") };
+  }
+  const appointmentId = data as string;
+  const { data: appt, error: apptErr } = await supabase
+    .from("appointments")
+    .select("id, appointment_items(id, kind, name, price_brl, qty, covered_by_plan)")
+    .eq("id", appointmentId)
+    .eq("tenant_id", user.tenantId)
+    .maybeSingle();
+  if (apptErr || !appt) return { ok: false as const, error: "Não foi possível abrir a comanda. Tente de novo." };
+
+  revalidatePath("/admin/fila");
+  revalidatePath("/admin/pedidos");
+  return {
+    ok: true as const,
+    appointmentId,
+    items: ((appt.appointment_items ?? []) as QueueComandaItem[]).map((it) => ({
+      id: it.id,
+      kind: it.kind,
+      name: it.name,
+      price_brl: Number(it.price_brl),
+      qty: Number(it.qty ?? 1),
+      covered_by_plan: !!it.covered_by_plan,
+    })),
+  };
+}
+
+/** Admin: remove da fila (não veio / desistiu). Cancela a comanda pré-atendimento, se houver. */
 export async function removeQueue(id: string) {
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
-    .from("queue_entries")
-    .update({ status: "LEFT", ended_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) return { ok: false as const, error: error.message };
+  const { error } = await supabase.rpc("remove_queue_entry", { p_entry_id: id });
+  if (error) {
+    return { ok: false as const, error: queueComandaError(error.message, "Não foi possível remover. Tente de novo.") };
+  }
   revalidatePath("/admin/fila");
+  revalidatePath("/admin/pedidos");
   return { ok: true as const };
 }
 

@@ -2,20 +2,23 @@
 
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Play, Check, X, Bell, Scissors } from "lucide-react";
+import { Play, Check, X, Bell, Scissors, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
+import { formatBRL } from "@/lib/utils";
 import { callQueue, startQueue, finishQueue, removeQueue, setQueueEntryBarber } from "../actions";
 import type { AdminQueueItem } from "../data";
 import { applyFilaOp, type FilaOp } from "../optimistic";
+import { QueueProductDrawer } from "./queue-product-drawer";
 
 function reduceFila(list: AdminQueueItem[], op: FilaOp) {
   return applyFilaOp(list, op);
 }
 
 type BarberOpt = { id: string; name: string };
+type ProductOpt = { id: string; name: string; price_brl: number };
 /** "call": escolher o barbeiro e iniciar o atendimento. "barber": só salvar o barbeiro. */
 type Panel = { id: string; mode: "call" | "barber"; barberId: string };
 type ActionResult = { ok: boolean; error?: string } | undefined;
@@ -28,21 +31,30 @@ const selectCls =
  * (já com a preferência do cliente) e inicia o atendimento; "Barbeiro" só salva quem atende;
  * "Avisar na TV" mostra o banner de chamada no painel, sem iniciar.
  */
-export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers: BarberOpt[] }) {
+export function AdminFila({
+  items,
+  barbers,
+  products,
+}: {
+  items: AdminQueueItem[];
+  barbers: BarberOpt[];
+  products: ProductOpt[];
+}) {
   const router = useRouter();
   const [pending, startT] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [productFor, setProductFor] = useState<AdminQueueItem | null>(null);
   const [error, setError] = useState<{ id: string; msg: string } | null>(null);
   const [optimistic, apply] = useOptimistic(items, reduceFila);
 
   // Atualiza a fila periodicamente (novas senhas entram sozinhas). Pausa com a escolha aberta
   // para o select não perder o valor no meio da escolha.
   useEffect(() => {
-    if (panel) return;
+    if (panel || productFor) return;
     const t = setInterval(() => router.refresh(), 12000);
     return () => clearInterval(t);
-  }, [router, panel]);
+  }, [router, panel, productFor]);
 
   function run(id: string, fn: () => Promise<ActionResult>, op?: FilaOp, opts?: { closePanel?: boolean }) {
     if (pending) return;
@@ -80,6 +92,18 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
 
   return (
     <div className="flex flex-col gap-2">
+      <QueueProductDrawer
+        open={productFor !== null}
+        entryId={productFor?.id ?? null}
+        clientName={productFor?.clientName ?? "Cliente"}
+        ticket={productFor?.ticket ?? 0}
+        products={products}
+        onClose={() => {
+          setProductFor(null);
+          router.refresh();
+        }}
+      />
+
       {optimistic.map((it) => {
         const isOpen = panel?.id === it.id && it.status === "WAITING";
         const rowError = error?.id === it.id ? error.msg : null;
@@ -100,6 +124,11 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
                   {it.service ?? "Serviço a definir"}
                   {it.barber ? ` · ${it.barber}` : ""}
                 </div>
+                {it.productCount > 0 && (
+                  <div className="text-caption text-accent tabular">
+                    {it.productCount} produto(s) · {formatBRL(it.productTotal)}
+                  </div>
+                )}
               </div>
               <Badge variant={it.status === "IN_SERVICE" ? "success" : "warning"} className="ml-auto">
                 {it.status === "IN_SERVICE" ? "Em atendimento" : "Aguardando"}
@@ -112,6 +141,18 @@ export function AdminFila({ items, barbers }: { items: AdminQueueItem[]; barbers
                   </Button>
                   <Button className="h-11" size="sm" variant="outline" onClick={() => open(it, "barber")} disabled={pending}>
                     <Scissors size={14} /> Barbeiro
+                  </Button>
+                  <Button
+                    className="h-11"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setError(null);
+                      setProductFor(it);
+                    }}
+                    disabled={pending}
+                  >
+                    <Package size={14} /> Adicionar produto
                   </Button>
                   <Button
                     className="h-11"
