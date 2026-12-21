@@ -1061,6 +1061,15 @@ export async function cancelReservation(id: string) {
  */
 export async function startService(id: string, opts?: { revalidate?: boolean }) {
   const supabase = await createSupabaseServerClient();
+  const { data: waiting } = await supabase
+    .from("queue_entries")
+    .select("id")
+    .eq("appointment_id", id)
+    .eq("status", "WAITING")
+    .maybeSingle();
+  if (waiting) {
+    return { ok: false as const, error: "Este cliente ainda está na fila. Chame pela Fila para iniciar." };
+  }
   const { error } = await supabase
     .from("appointments")
     .update({ service_started_at: new Date().toISOString() })
@@ -1104,6 +1113,7 @@ export async function addComandaItem(
     })
   );
   revalidatePath("/admin/pedidos");
+  revalidatePath("/admin/fila");
   return { ok: true as const };
 }
 
@@ -1113,6 +1123,7 @@ export async function removeComandaItem(itemId: string) {
   const { error } = await supabase.from("appointment_items").delete().eq("id", itemId);
   if (error) return { ok: false as const, error: "Não foi possível remover o item. Tente de novo." };
   revalidatePath("/admin/pedidos");
+  revalidatePath("/admin/fila");
   return { ok: true as const };
 }
 
