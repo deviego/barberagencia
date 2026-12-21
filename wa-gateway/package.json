@@ -7,14 +7,16 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "node --env-file=.env index.js"
+    "dev": "node --env-file=.env index.js",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",
-    "@whiskeysockets/baileys": "^6.7.9",
+    "@whiskeysockets/baileys": "7.2.4",
+    "link-preview-js": "^3.2.0",
     "express": "^4.19.2",
     "node-cron": "^3.0.3",
     "pdfkit": "^0.15.0",

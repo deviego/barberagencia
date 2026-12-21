@@ -4,6 +4,11 @@ Serviço Node **multi-tenant** que conecta o WhatsApp de cada barbearia (via QR)
 e envia mensagens. As credenciais ficam no Supabase (tabela `wa_sessions`), então
 a sessão sobrevive a reinícios (sem reescanear).
 
+O gateway usa Baileys 7 (`@whiskeysockets/baileys@7.2.4`). Sessões gravadas na
+linha 6.x continuam no mesmo JSON (`creds` + `keys`); o Baileys migra o
+endereçamento Signal para LID no login. Se uma sessão salva for recusada, a
+barbearia reconecta por QR ou código de pareamento, como já acontecia.
+
 ## Rodar local
 ```bash
 cd wa-gateway
