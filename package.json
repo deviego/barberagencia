@@ -13,6 +13,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "test:saas-pricing": "node scripts/test-saas-pricing.mjs",
+    "test:disparos": "node scripts/test-disparos-entitlement.mjs",
     "test:marcflow": "node --experimental-strip-types --test src/features/integrations/marcflow-barbearia.test.ts"
   },
   "engines": {

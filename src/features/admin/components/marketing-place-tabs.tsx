@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Megaphone, MessageSquareText } from "lucide-react";
+import { Megaphone, MessageSquareText, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { key: "marketing", label: "Marketing", icon: Megaphone },
   { key: "mensagens", label: "Mensagens", icon: MessageSquareText },
+  { key: "disparos", label: "Disparos", icon: Send },
 ] as const;
 
 /** Barra de abas do Marketing Place (troca via ?tab=). */
