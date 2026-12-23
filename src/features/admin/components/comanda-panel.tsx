@@ -10,6 +10,7 @@ import { ServiceTimer } from "@/components/service-timer";
 import { showErrorToast, userFacingError } from "@/components/ui/error-toast";
 import { formatBRL, cn } from "@/lib/utils";
 import { startService, addComandaItem, removeComandaItem, finalizeComanda } from "@/features/admin/actions";
+import { FalarComCliente } from "@/features/admin/components/falar-com-cliente";
 import { applyComandaOp, type ComandaOp } from "@/features/admin/optimistic";
 
 function reduceComandas(list: Comanda[], op: ComandaOp) {
@@ -42,6 +43,7 @@ interface Comanda {
   barbers: unknown;
   children: unknown;
   appointment_items: Item[] | null;
+  queue_waiting?: boolean;
 }
 interface Service { id: string; name: string; price_brl: number; duration_min: number }
 interface Product { id: string; name: string; price_brl: number }
@@ -53,9 +55,23 @@ const METHODS = [
   { value: "CASH", label: "Dinheiro" },
 ];
 
-function nameOf(c: Comanda) {
-  return one(c.clients as { name: string }[] | { name: string })?.name ?? "Cliente";
+interface ClientRef {
+  name: string;
+  phone?: string | null;
 }
+
+function clientOf(c: Comanda): ClientRef | null {
+  return one(c.clients as ClientRef[] | ClientRef | null);
+}
+
+function nameOf(c: Comanda) {
+  return clientOf(c)?.name ?? "Cliente";
+}
+
+function phoneOf(c: Comanda) {
+  return clientOf(c)?.phone ?? null;
+}
+
 function itemsOf(c: Comanda) {
   return c.appointment_items ?? [];
 }
@@ -132,7 +148,13 @@ export function ComandaPanel({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-body font-semibold text-text">{nameOf(c)}</span>
-                  {inService ? <Badge variant="accent">Em atendimento</Badge> : <Badge variant="warning">Aguardando</Badge>}
+                  {inService ? (
+                    <Badge variant="accent">Em atendimento</Badge>
+                  ) : c.queue_waiting ? (
+                    <Badge variant="warning">Na fila</Badge>
+                  ) : (
+                    <Badge variant="warning">Aguardando</Badge>
+                  )}
                 </div>
                 <div className="text-caption text-text-muted tabular">
                   {formatInSaoPaulo(c.start_at, "HH:mm")} · {itemsOf(c).length} item(ns)
@@ -200,6 +222,10 @@ export function ComandaPanel({
                   Finalizar e lançar {formatBRL(totalOf(selected))}
                 </Button>
               </div>
+            ) : selected.queue_waiting ? (
+              <p className="text-center text-caption text-text-muted">
+                Cliente na fila. Chame pela Fila para iniciar o atendimento.
+              </p>
             ) : (
               <Button
                 className="w-full"
@@ -221,6 +247,7 @@ export function ComandaPanel({
       >
         {selected && (
           <div className="flex flex-col gap-4">
+            <FalarComCliente phone={phoneOf(selected)} />
             {(() => {
               const child = one(selected.children as { name: string; age?: number | null }[] | { name: string; age?: number | null } | null);
               return child ? (
@@ -294,50 +321,52 @@ export function ComandaPanel({
               </div>
             </div>
 
-            {/* Adicionar (só durante o atendimento) */}
+            {/* Adicionar: produto vale também com o cliente ainda na fila. */}
             {selected.status !== "DONE" && (
               <div className="flex flex-col gap-3">
-                <div>
-                  <div className="mb-1.5 text-overline uppercase text-text-muted">Adicionar serviço</div>
-                  <div className="flex flex-wrap gap-2">
-                    {services.map((s) => (
-                      <button
-                        key={s.id}
-                        disabled={pending}
-                        onClick={() =>
-                          run(
-                            {
-                              type: "add",
-                              appointmentId: selected.id,
-                              item: {
-                                id: `opt-${s.id}-${Date.now()}`,
-                                kind: "service",
-                                name: s.name,
-                                price_brl: s.price_brl,
-                                qty: 1,
-                                covered_by_plan: false,
-                                duration_min: s.duration_min,
+                {!selected.queue_waiting && (
+                  <div>
+                    <div className="mb-1.5 text-overline uppercase text-text-muted">Adicionar serviço</div>
+                    <div className="flex flex-wrap gap-2">
+                      {services.map((s) => (
+                        <button
+                          key={s.id}
+                          disabled={pending}
+                          onClick={() =>
+                            run(
+                              {
+                                type: "add",
+                                appointmentId: selected.id,
+                                item: {
+                                  id: `opt-${s.id}-${Date.now()}`,
+                                  kind: "service",
+                                  name: s.name,
+                                  price_brl: s.price_brl,
+                                  qty: 1,
+                                  covered_by_plan: false,
+                                  duration_min: s.duration_min,
+                                },
                               },
-                            },
-                            () =>
-                              addComandaItem(selected.id, {
-                                kind: "service",
-                                refId: s.id,
-                                name: s.name,
-                                priceBRL: s.price_brl,
-                                qty: 1,
-                                durationMin: s.duration_min,
-                              }),
-                            "Não foi possível adicionar o item. Tente de novo."
-                          )
-                        }
-                        className="flex items-center gap-1 rounded-pill border border-border px-3 py-1.5 text-caption text-text-2 transition-colors hover:border-accent hover:text-accent"
-                      >
-                        <Plus size={13} /> {s.name} · {formatBRL(s.price_brl)}
-                      </button>
-                    ))}
+                              () =>
+                                addComandaItem(selected.id, {
+                                  kind: "service",
+                                  refId: s.id,
+                                  name: s.name,
+                                  priceBRL: s.price_brl,
+                                  qty: 1,
+                                  durationMin: s.duration_min,
+                                }),
+                              "Não foi possível adicionar o item. Tente de novo."
+                            )
+                          }
+                          className="flex items-center gap-1 rounded-pill border border-border px-3 py-1.5 text-caption text-text-2 transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <Plus size={13} /> {s.name} · {formatBRL(s.price_brl)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
                 {products.length > 0 && (
                   <div>
                     <div className="mb-1.5 text-overline uppercase text-text-muted">Adicionar produto</div>

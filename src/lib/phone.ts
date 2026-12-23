@@ -24,3 +24,15 @@ export function formatPhoneKey(key: string): string {
   if (key.length === 11) return `(${key.slice(0, 2)}) ${key.slice(2, 7)}-${key.slice(7)}`;
   return `(${key.slice(0, 2)}) ${key.slice(2, 6)}-${key.slice(6)}`;
 }
+
+/**
+ * Link wa.me do chat do cliente, sem mensagem pronta.
+ * Reusa phoneKey: tira o que não é dígito e só aceita DDD+número (10 ou 11).
+ * O 55 entra uma vez — número que já veio com DDI não duplica.
+ * null quando não há telefone válido.
+ */
+export function whatsappChatUrl(phone: unknown): string | null {
+  const key = phoneKey(phone);
+  if (!key) return null;
+  return `https://wa.me/55${key}`;
+}

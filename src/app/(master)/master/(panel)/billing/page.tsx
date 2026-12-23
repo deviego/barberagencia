@@ -24,7 +24,7 @@ export default async function BillingPage() {
         <h2 className="text-h5 font-bold text-text">Pacote Disparos — solicitações</h2>
         {!disparos.schemaReady ? (
           <p className="text-body text-text-2">
-            Aplique supabase/schema-75-disparos-whatsapp.sql para ver os pedidos. Nada é ativado por esta tela sozinha.
+            Aplique supabase/schema-76-disparos-whatsapp.sql para ver os pedidos. Nada é ativado por esta tela sozinha.
           </p>
         ) : disparos.rows.length === 0 ? (
           <p className="text-body text-text-2">Nenhuma barbearia aguardando confirmação de pagamento.</p>

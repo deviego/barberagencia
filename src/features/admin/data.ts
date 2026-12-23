@@ -465,13 +465,24 @@ export async function getComandas() {
   const { data } = await supabase
     .from("appointments")
     .select(
-      "id, start_at, status, service_started_at, service_ended_at, payment_method, barber_id, observations, clients(name), barbers(name), children(name, age), appointment_items(id, kind, name, price_brl, qty, covered_by_plan, duration_min)"
+      "id, start_at, status, service_started_at, service_ended_at, payment_method, barber_id, observations, clients(name, phone), barbers(name), children(name, age), appointment_items(id, kind, name, price_brl, qty, covered_by_plan, duration_min)"
     )
     .gte("start_at", start.toISOString())
     .lt("start_at", end.toISOString())
     .in("status", ["CONFIRMED", "DONE"])
     .order("start_at", { ascending: true });
-  return data ?? [];
+  const comandas = data ?? [];
+  const ids = comandas.map((c) => c.id as string);
+  if (!ids.length) return comandas;
+
+  // Senha ainda WAITING: a comanda existe só para produto, o atendimento começa na Fila.
+  const { data: waiting } = await supabase
+    .from("queue_entries")
+    .select("appointment_id")
+    .eq("status", "WAITING")
+    .in("appointment_id", ids);
+  const waitingIds = new Set((waiting ?? []).map((r) => r.appointment_id as string).filter(Boolean));
+  return comandas.map((c) => ({ ...c, queue_waiting: waitingIds.has(c.id as string) }));
 }
 
 /** Detalhe do cliente: dados + plano ativo + histórico de serviços. */

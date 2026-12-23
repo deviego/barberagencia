@@ -46,7 +46,7 @@ export function MasterAddonPanel({ tenantId, state }: { tenantId: string; state:
         )}
       </div>
       {!state.schemaReady ? (
-        <p className="text-caption text-text-muted">Aplique supabase/schema-75-disparos-whatsapp.sql para gravar solicitações. Nada foi ativado.</p>
+        <p className="text-caption text-text-muted">Aplique supabase/schema-76-disparos-whatsapp.sql para gravar solicitações. Nada foi ativado.</p>
       ) : (
         <>
           <p className="text-body text-text-2">

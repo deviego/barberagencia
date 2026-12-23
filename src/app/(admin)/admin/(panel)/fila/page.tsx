@@ -9,6 +9,7 @@ import { AdminFila } from "@/features/queue/components/admin-fila";
 import { TotemAccess } from "@/features/queue/components/totem-access";
 import { QueueHistory } from "@/features/queue/components/queue-history";
 import { getAdminQueue, getAdminQueueBarbers, getQueueConfig, getQueueHistory, getTotemToken } from "@/features/queue/data";
+import { getProducts } from "@/features/admin/data";
 
 export const dynamic = "force-dynamic";
 
@@ -56,13 +57,17 @@ export default async function AdminFilaPage() {
 
   // QRs independentes: o do totem (kiosk, aberto no aparelho) e o da fila do
   // cliente (o cliente escaneia, tira a senha e acompanha pelo próprio celular).
-  const [items, barbers, history, totemQr, filaQr] = await Promise.all([
+  const [items, barbers, history, products, totemQr, filaQr] = await Promise.all([
     getAdminQueue(),
     getAdminQueueBarbers(),
     getQueueHistory(),
+    getProducts(),
     totemOn && totemUrl ? QRCode.toDataURL(totemUrl, { margin: 1, width: 240 }) : Promise.resolve(null),
     appOn ? QRCode.toDataURL(filaUrl, { margin: 1, width: 240 }) : Promise.resolve(null),
   ]);
+  const activeProducts = (products as { id: string; name: string; price_brl: number; active: boolean }[]).filter(
+    (p) => p.active !== false
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -73,7 +78,7 @@ export default async function AdminFilaPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <section className="flex flex-col gap-3">
-          <AdminFila items={items} barbers={barbers} />
+          <AdminFila items={items} barbers={barbers} products={activeProducts} />
         </section>
 
         <TotemAccess

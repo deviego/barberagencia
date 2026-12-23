@@ -180,7 +180,7 @@ test("o gateway ritma e usa os mesmos tetos do app", () => {
 });
 
 test("o SQL não entrega o pacote sem status active e não mexe no lembrete automático", () => {
-  const sql = fs.readFileSync(new URL("../supabase/schema-75-disparos-whatsapp.sql", import.meta.url), "utf8");
+  const sql = fs.readFileSync(new URL("../supabase/schema-76-disparos-whatsapp.sql", import.meta.url), "utf8");
   assert.match(sql, /status in \('requested', 'active', 'canceled'\)/);
   assert.match(sql, /tenant_addon_is_active/);
   assert.match(sql, /enable row level security/);

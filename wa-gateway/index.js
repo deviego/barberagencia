@@ -5,7 +5,12 @@ import cron from "node-cron";
 import PDFDocument from "pdfkit";
 import { timingSafeEqual } from "crypto";
 import { createClient } from "@supabase/supabase-js";
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion } from "@whiskeysockets/baileys";
+import makeWASocket, {
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
+  jidNormalizedUser,
+} from "@whiskeysockets/baileys";
 import { makeSupabaseAuthState } from "./auth-state.js";
 import { paceDecision, PACED_MAX_WAIT_MS } from "./pace.js";
 
@@ -153,7 +158,6 @@ async function startSession(tenantId, prev, force = false) {
   const sock = makeWASocket({
     version: waVersion,
     auth: state,
-    printQRInTerminal: false,
     browser: ["Barber Agencia", "Chrome", "1.0"],
     logger: log.child({ tenant: tenantId }),
     syncFullHistory: false,
@@ -220,7 +224,7 @@ async function startSession(tenantId, prev, force = false) {
       s.pairingCode = null;
       s.pairPhone = null;
       s.attempts = 0;
-      s.number = sock.user?.id ? sock.user.id.split(":")[0].split("@")[0] : s.number;
+      s.number = phoneFromUser(sock.user) ?? s.number;
       try {
         await supabase
           .from("wa_sessions")
@@ -294,13 +298,39 @@ async function waitConnected(tenantId, timeoutMs = 15_000) {
 }
 
 // --- Re-hidratação no boot: religa todas as sessões salvas ---
-async function rehydrate() {
+/** Número de telefone da sessão. No Baileys 7 `user.id` pode ser um LID (`@lid`). */
+function phoneFromUser(user) {
+  if (!user) return null;
+  const candidates = [user.phoneNumber, user.id];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const value = String(raw);
+    if (value.includes("@lid")) continue;
+    const digits = value.split(":")[0].split("@")[0].replace(/\D/g, "");
+    if (digits) return digits;
+  }
+  return null;
+}
+
+async function resolveWaVersion() {
+  // A revisão ao vivo do WhatsApp Web evita login 405 quando o JSON do repositório atrasa.
   try {
-    waVersion = (await fetchLatestBaileysVersion()).version;
-    log.info({ waVersion }, "versão WhatsApp");
+    const live = await fetchLatestWaWebVersion();
+    if (live?.version) return live.version;
+  } catch (e) {
+    log.warn({ err: e?.message }, "não obteve a versão ao vivo do WhatsApp Web");
+  }
+  try {
+    return (await fetchLatestBaileysVersion()).version;
   } catch (e) {
     log.warn({ err: e?.message }, "não obteve a versão do WhatsApp (usa a padrão do Baileys)");
+    return undefined;
   }
+}
+
+async function rehydrate() {
+  waVersion = await resolveWaVersion();
+  if (waVersion) log.info({ waVersion }, "versão WhatsApp");
   const { data } = await supabase.from("wa_sessions").select("tenant_id");
   const ids = (data ?? []).map((r) => r.tenant_id);
   log.info({ n: ids.length }, "re-hidratando sessões salvas");
@@ -342,7 +372,7 @@ app.use((req, res, next) => {
   next();
 });
 
-const BUILD = "qr-reset-v3";
+const BUILD = "baileys-7-lid-v1";
 app.get("/health", (_req, res) => res.json({ ok: true, sessions: sessions.size, build: BUILD }));
 
 app.post("/sessions/:tenantId/connect", async (req, res) => {
@@ -413,16 +443,34 @@ app.get("/sessions/:tenantId/status", async (req, res) => {
  */
 async function resolveJid(sock, phone) {
   const num = toWhatsPhone(phone); // ex.: 5547996595755
+  let pnJid = `${num}@s.whatsapp.net`;
+  let exists = null;
   try {
-    const results = await sock.onWhatsApp(`${num}@s.whatsapp.net`);
+    const results = await sock.onWhatsApp(pnJid);
     const hit = Array.isArray(results) ? results.find((r) => r?.exists && r?.jid) : null;
-    if (hit) return { jid: hit.jid, exists: true };
+    if (hit) {
+      pnJid = hit.jid;
+      exists = true;
+    } else if (Array.isArray(results)) {
+      exists = false;
+    }
   } catch (e) {
     log.warn({ err: e?.message, num }, "onWhatsApp falhou — usando jid montado");
     // Se a checagem falhar (rede/rate), cai no jid montado como último recurso.
-    return { jid: `${num}@s.whatsapp.net`, exists: null };
+    exists = null;
   }
-  return { jid: `${num}@s.whatsapp.net`, exists: false };
+  if (exists === false) return { jid: pnJid, exists: false };
+
+  // WhatsApp passou a recusar o IQ de prekey no namespace PN (`@s.whatsapp.net`) com 400.
+  // O Baileys 7 busca a sessão pelo LID; se o mapeamento já existir, endereçamos o envio nele.
+  if (String(pnJid).includes("@lid")) return { jid: pnJid, exists: exists ?? true };
+  try {
+    const lid = await sock.signalRepository?.lidMapping?.getLIDForPN(jidNormalizedUser(pnJid), { useUSync: true });
+    if (lid) return { jid: lid, exists: exists ?? true };
+  } catch (e) {
+    log.warn({ err: e?.message, num }, "não resolveu LID — enviando pelo PN");
+  }
+  return { jid: pnJid, exists };
 }
 
 /** Envio imediato. O lembrete automático e os avisos da agenda usam este caminho. */

@@ -15,7 +15,7 @@ import {
 import type { DisparoAppointmentOption, DisparoClientOption, MasterAddonState } from "./types";
 
 export const SCHEMA_MSG =
-  "O pacote de disparos ainda não está no banco. Aplique supabase/schema-75-disparos-whatsapp.sql. Nada foi enviado.";
+  "O pacote de disparos ainda não está no banco. Aplique supabase/schema-76-disparos-whatsapp.sql. Nada foi enviado.";
 
 type DbError = { code?: string; message?: string } | null;
 

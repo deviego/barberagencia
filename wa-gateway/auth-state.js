@@ -4,6 +4,9 @@ import { initAuthCreds, BufferJSON, proto } from "@whiskeysockets/baileys";
  * Auth state do Baileys persistido no Supabase (tabela wa_sessions).
  * Guarda `creds` e o mapa de `keys` como JSON (com BufferJSON p/ os Buffers).
  * Sobrevive a restart/sono do host — não depende de disco.
+ *
+ * O store é genérico (tipo + id), então aceita as chaves novas do Baileys 7
+ * (`lid-mapping`, `device-list`, `tctoken`, `message-secret`) sem tabela extra.
  */
 export async function makeSupabaseAuthState(supabase, tenantId) {
   const { data } = await supabase
@@ -42,7 +45,7 @@ export async function makeSupabaseAuthState(supabase, tenantId) {
   const state = {
     creds,
     keys: {
-      get: (type, ids) => {
+      get: async (type, ids) => {
         const cat = keys[type] || {};
         const out = {};
         for (const id of ids) {
@@ -50,7 +53,7 @@ export async function makeSupabaseAuthState(supabase, tenantId) {
           if (type === "app-state-sync-key" && val) {
             val = proto.Message.AppStateSyncKeyData.fromObject(val);
           }
-          out[id] = val;
+          if (val !== undefined && val !== null) out[id] = val;
         }
         return out;
       },
@@ -64,6 +67,10 @@ export async function makeSupabaseAuthState(supabase, tenantId) {
           }
         }
         await persist();
+      },
+      // Baileys 7.2 usa listIds para achar message-secret de chats limpos/apagados.
+      listIds: async function* (type) {
+        for (const id of Object.keys(keys[type] || {})) yield id;
       },
     },
   };

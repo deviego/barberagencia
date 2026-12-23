@@ -61,4 +61,5 @@ schema-71-fixed-plan-duration-overlap.sql
 schema-72-sem-teste-avisos.sql
 schema-73-lembrete-uma-hora.sql
 schema-74-appointments-hot-indexes.sql
-schema-75-disparos-whatsapp.sql
+schema-75-queue-preservice-comanda.sql
+schema-76-disparos-whatsapp.sql

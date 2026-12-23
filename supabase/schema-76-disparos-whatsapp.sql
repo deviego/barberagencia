@@ -1,4 +1,4 @@
--- schema-75: pacote Disparos (R$ 19,90) — lembrete sob demanda e disparo em massa.
+-- schema-76: pacote Disparos (R$ 19,90) — lembrete sob demanda e disparo em massa.
 -- Não mexe no lembrete automático de 1 hora (appointment_reminders / tenant_settings).
 -- Re-executável. Não rode daqui contra produção: aplique este arquivo no banco.
 --

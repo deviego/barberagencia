@@ -159,6 +159,10 @@ export type AdminQueueItem = {
   /** #100: senha da fila rápida, com telefone digitado e não confirmado: selo para a equipe
    * conferir quem está na cadeira antes de usar o plano. */
   phoneUnverified: boolean;
+  /** Comanda pré-atendimento, se a equipe já abriu para lançar produto. */
+  appointmentId: string | null;
+  productCount: number;
+  productTotal: number;
 };
 
 /**
@@ -180,7 +184,9 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
   const today = saoPauloDayKey();
   const { data } = await supabase
     .from("queue_entries")
-    .select("id, ticket_number, status, joined_at, client_id, barber_id, source, phone_verified, clients(name), services(name), barbers(name)")
+    .select(
+      "id, ticket_number, status, joined_at, client_id, barber_id, appointment_id, source, phone_verified, clients(name), services(name), barbers(name), appointments(appointment_items(kind, price_brl, qty, covered_by_plan))"
+    )
     .eq("day", today)
     .in("status", ["WAITING", "IN_SERVICE"])
     .order("ticket_number", { ascending: true });
@@ -203,7 +209,20 @@ export async function getAdminQueue(): Promise<AdminQueueItem[]> {
     planName: plans.get(r.client_id) ?? null,
     planUsable: usable.has(r.client_id),
     phoneUnverified: r.source === "QUICK_QUEUE" && r.phone_verified === false,
+    appointmentId: (r.appointment_id as string) ?? null,
+    ...productSummary(r.appointments),
   }));
+}
+
+function productSummary(rel: unknown): { productCount: number; productTotal: number } {
+  const appt = Array.isArray(rel) ? rel[0] : rel;
+  const items = ((appt as { appointment_items?: { kind: string; price_brl: number; qty: number; covered_by_plan: boolean }[] } | null)
+    ?.appointment_items ?? []) as { kind: string; price_brl: number; qty: number; covered_by_plan: boolean }[];
+  const products = items.filter((it) => it.kind === "product");
+  return {
+    productCount: products.reduce((s, it) => s + Number(it.qty ?? 1), 0),
+    productTotal: products.reduce((s, it) => (it.covered_by_plan ? s : s + Number(it.price_brl) * Number(it.qty ?? 1)), 0),
+  };
 }
 
 /** Barbeiros ativos que atendem a fila (accepts_queue), para escolher quem atende a senha (#208). Sob RLS. */
