@@ -8,6 +8,7 @@ import { Icon } from "@/features/landing/components/icon";
 import { QueueVisual } from "@/features/landing/components/landing-mocks";
 import { salesWaLink } from "@/features/landing/content";
 import { FILA_ANNUAL_OFFER, FILA_PAGE_STEPS, FILA_PROMO_ENDS_AT, filaWaMessage } from "@/features/landing/fila-content";
+import { SITE_URL } from "@/features/seo/site";
 import "@/features/landing/landing-v2.css";
 
 const TITLE = "Só Fila por R$ 29,90/mês — fila com senha para barbearia | Barber Agência";
@@ -17,8 +18,8 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/fila" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/fila", locale: "pt_BR", type: "website" },
+  alternates: { canonical: `${SITE_URL}/fila` },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/fila`, locale: "pt_BR", type: "website" },
 };
 
 const H2 = "m-0 font-display font-black uppercase leading-[0.98] text-[34px] sm:text-[48px]";

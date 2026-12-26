@@ -86,8 +86,8 @@ export const SECTORS: { icon: string; title: string; desc: string; points: strin
   {
     icon: "megaphone",
     title: "WhatsApp da barbearia",
-    desc: "Avisos automáticos pelo WhatsApp da própria barbearia: solicitação recebida, confirmação, início e fim do atendimento.",
-    points: ["Convite de acesso por WhatsApp ou e-mail", "Relatório mensal em PDF no WhatsApp do dono", "Mensagens prontas para chamar quem sumiu"],
+    desc: "Avisos automáticos pelo WhatsApp da própria barbearia: pedido, confirmação, início e fim. No Essencial e no Advance, horário confirmado também recebe lembrete automático.",
+    points: ["Lembrete automático no Essencial e no Advance", "Relatório mensal em PDF no WhatsApp do dono", "Mensagens prontas para chamar quem sumiu", "Convite de acesso por WhatsApp ou e-mail"],
   },
   {
     icon: "message-circle",
@@ -116,7 +116,7 @@ export const AFTER: string[] = [
 export const CLIENT_FEATURES: { icon: string; title: string; desc: string }[] = [
   { icon: "scissors", title: "Agendamento em 3 toques", desc: "Serviço, barbeiro e horário" },
   { icon: "star", title: "Saldo de cortes", desc: "Ele vê quanto ainda tem no mês" },
-  { icon: "bell", title: "Avisos no WhatsApp", desc: "Pedido recebido, confirmação, início e fim" },
+  { icon: "bell", title: "Avisos no WhatsApp", desc: "Pedido, confirmação, início, fim e lembrete automático" },
   { icon: "credit-card", title: "Pagamento", desc: "Na unidade: PIX, cartão ou dinheiro" },
   { icon: "package", title: "Produtos", desc: "Reserva e retira no balcão" },
   { icon: "calendar-x", title: "Cancelamento", desc: "Corte volta ao saldo na hora" },
@@ -246,7 +246,7 @@ export const FAQS: { q: string; a: string }[] = [
   { q: "Como funciona a promoção de fim de ano?", a: "Nos 2 primeiros meses você paga o preço promocional: R$ 69,90/mês no Personal (depois R$ 129,90/mês) ou R$ 89,90/mês no Essencial (depois R$ 189,90/mês). O Advance segue a tabela normal, a partir de R$ 249,90/mês. Sem custo de adesão e sem custo de setup." },
   { q: "Preciso pagar a primeira mensalidade inteira para começar?", a: "Não. Na promoção de fim de ano você paga metade da 1ª mensalidade no fechamento e o restante em até 15 dias. Assim você já começa a usar e paga o resto com o próprio movimento." },
   { q: "Tem custo para montar a minha barbearia?", a: "Não. Muita empresa cobra instalação e setup; a gente não. Nossa equipe monta a sua barbearia em 1 dia, com logo, cores, serviços e barbeiros, sem cobrar nada por isso." },
-  { q: "A plataforma leva a marca da minha barbearia?", a: "Sim. Logo e cores são seus — o cliente nunca vê a marca da plataforma. A partir do Essencial o app tem endereço próprio, com o nome da barbearia; no Advance você usa domínio próprio." },
+  { q: "A plataforma leva a marca da minha barbearia?", a: "Sim. Logo e cores são da barbearia: o cliente nunca vê a marca da plataforma. Ele abre o link no navegador, sem baixar aplicativo. A partir do Essencial o endereço leva o nome da barbearia; no Advance, o domínio é próprio." },
   { q: "Como funciona o limite de agendamentos?", a: "Cada plano tem um teto mensal (300, 1.500 ou 3.000). Ao se aproximar do limite o painel avisa e você pode pedir para subir de plano, com ajuste proporcional na próxima fatura." },
   { q: "Consigo migrar meus clientes atuais?", a: "Sim, e sem custo de migração. Se você usa outro sistema ou planilha, nossa equipe traz a sua base de clientes sem cobrar nada, e a plataforma envia o convite para cada cliente confirmar os dados e criar a própria senha." },
   { q: "Posso trocar de plano depois?", a: "A qualquer momento, para cima ou para baixo. A diferença é calculada proporcionalmente na próxima fatura." },

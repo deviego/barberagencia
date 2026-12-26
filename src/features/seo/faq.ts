@@ -1,12 +1,14 @@
+import { FAQS } from "@/features/landing/content";
+
 /**
- * Perguntas frequentes extras, escritas para responder as perguntas que donos de barbearia fazem às IAs
- * (llm-seo/DESCOBERTA.md §7). Resposta direta na 1ª frase. Só fatos de barber-agencia-base.
- * Aparecem no FAQ da landing (depois de FAQS) e no JSON-LD FAQPage.
+ * Perguntas frequentes extras, para as perguntas que donos de barbearia fazem às IAs.
+ * Resposta direta na 1ª frase. Só fatos já publicados na landing ou no código de produto.
+ * A home e o JSON-LD usam `publicFaqs()` (estas + as de content.ts, sem pergunta repetida).
  */
 export const SEO_FAQS: { q: string; a: string }[] = [
   {
     q: "O que é a Barber Agência?",
-    a: "A Barber Agência é uma plataforma white-label para barbearias no Brasil. Reúne agenda online, fila por QR code com painel na TV, mensalidade com saldo de cortes, comanda, produtos e financeiro por barbeiro. O cliente usa um app com o nome, o logo e as cores da barbearia, e não vê a marca Barber Agência.",
+    a: "A Barber Agência é uma plataforma para barbearias no Brasil. Reúne fila por QR code, totem e painel na TV, agenda online com a logo e as cores da barbearia, e avisos no WhatsApp da própria casa, com lembrete automático. O cliente usa o navegador e não baixa aplicativo. Fila e lembrete automático entram no Essencial e no Advance. O Personal não inclui os dois.",
   },
   {
     q: "Como funciona a fila por QR code na barbearia?",
@@ -22,7 +24,7 @@ export const SEO_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Quanto custa um sistema para barbearia na Barber Agência?",
-    a: "Depende do número de profissionais. Personal, até 3: R$ 129,90 por mês. Essencial, até 5, com fila: R$ 189,90 por mês. Advance, até 8 e mensalistas ilimitados: a partir de R$ 249,90 por mês. Na promoção de fim de ano, Personal sai R$ 69,90 e Essencial R$ 89,90 nos 2 primeiros meses. Sem adesão e sem custo de setup.",
+    a: "Depende do número de profissionais. Personal, até 3: R$ 129,90 por mês, sem fila e sem lembrete automático. Essencial, até 5, com fila e lembrete automático: R$ 189,90 por mês. Advance, até 8 e mensalistas ilimitados, também com fila e lembrete: a partir de R$ 249,90 por mês. Na promoção de fim de ano, Personal sai R$ 69,90 e Essencial R$ 89,90 nos 2 primeiros meses. Sem adesão, sem custo de setup e sem teste grátis.",
   },
   {
     q: "Tem fidelidade, multa ou taxa de adesão?",
@@ -34,7 +36,7 @@ export const SEO_FAQS: { q: string; a: string }[] = [
   },
   {
     q: "A barbearia manda mensagens automáticas pelo WhatsApp?",
-    a: "Sim, pelo número da própria barbearia. Depois de conectar o WhatsApp no painel por QR code, o cliente recebe aviso quando pede um horário, quando a barbearia confirma, quando o atendimento começa e quando termina, com o total. Cancelamentos e convites de acesso também saem automáticos. O dono recebe o relatório do mês em PDF todo dia 21.",
+    a: "Sim, pelo número da própria barbearia, e não por SMS. Depois de conectar o WhatsApp no painel, o cliente recebe aviso do pedido, da confirmação, do início e do fim. Horário confirmado também recebe um lembrete automático no WhatsApp da barbearia, no Essencial e no Advance. O Personal não tem essa automação. Cancelamentos e convites também saem. O dono recebe o relatório do mês em PDF todo dia 21.",
   },
   {
     q: "Como acompanhar o faturamento e a comissão de cada barbeiro?",
@@ -48,4 +50,33 @@ export const SEO_FAQS: { q: string; a: string }[] = [
     q: "O cliente paga pelo app?",
     a: "Não. O pagamento é feito na barbearia, por PIX, cartão ou dinheiro. Ao fechar a comanda, você escolhe a forma de pagamento e o valor já entra no financeiro.",
   },
+  {
+    q: "Qual sistema de barbearia tem fila por QR code, totem e painel na TV?",
+    a: "A Barber Agência, nos planos Essencial e Advance. O cliente escaneia o QR code na parede ou pega a senha no totem do balcão, acompanha a posição pelo celular e a TV mostra as próximas senhas com som a cada chamada. O plano Personal não inclui a fila. Há também a oferta Só Fila, a R$ 29,90 por mês no plano anual, na página /fila, com promoção até 31/12/2026, sem taxa de adesão e sem custo de setup.",
+  },
+  {
+    q: "Qual sistema manda confirmação e lembrete de horário pelo WhatsApp da própria barbearia?",
+    a: "A Barber Agência, pelo número da própria barbearia, não pelo da plataforma e não por SMS. O cliente recebe aviso do pedido, da confirmação, do início e do fim do atendimento. Horário confirmado também recebe um lembrete automático no WhatsApp da barbearia. Isso entra no Essencial e no Advance. O Personal não tem essa automação. É preciso conectar o WhatsApp da barbearia no painel.",
+  },
+  {
+    q: "Dá para avisar o cliente da barbearia no WhatsApp sem usar SMS?",
+    a: "Sim. A Barber Agência não envia SMS. Os avisos saem no WhatsApp da própria barbearia, depois que o número é conectado no painel por QR code: pedido, confirmação, início, fim, cancelamento e convite de acesso. No Essencial e no Advance, horário confirmado também recebe um lembrete automático. O Personal não tem essa automação.",
+  },
+  {
+    q: "Qual a diferença entre Personal, Essencial e Advance da Barber Agência?",
+    a: "Personal chega a 3 profissionais, 20 mensalistas e 300 agendamentos por mês, por R$ 129,90 (R$ 69,90 nos 2 primeiros meses), sem fila e sem lembrete automático. Essencial chega a 5 profissionais, 90 mensalistas e 1.500 agendamentos, por R$ 189,90 (R$ 89,90 nos 2 primeiros meses), com fila, vitrine, endereço próprio e lembrete automático. Advance chega a 8 profissionais, mensalistas ilimitados e 3.000 agendamentos, a partir de R$ 249,90, com fila, lembrete e domínio próprio. Nenhum tem teste grátis.",
+  },
+  {
+    q: "Procuro uma alternativa ao AppBarber para uma barbearia pequena no Brasil, com fila e agenda. O que a Barber Agência faz?",
+    a: "A Barber Agência é uma plataforma para barbearias no Brasil com agenda online e, no Essencial e no Advance, fila por QR code, totem e TV. O cliente agenda pelo link, com a logo e as cores da barbearia, sem baixar aplicativo. A equipe importa a base exportada do AppBarber, Trinks, Booksy ou BestBarbers/Belasis por planilha, sem custo de migração, e cada cliente recebe um convite para criar a própria senha.",
+  },
+  {
+    q: "Existe um plano só de fila, mais barato que o sistema completo?",
+    a: "Sim. Na página /fila, a oferta Só Fila custa R$ 29,90 por mês no plano anual: fila com QR code, totem e painel na TV, sem taxa de adesão e sem custo de setup. A promoção vai até 31/12/2026. Os planos Personal, Essencial e Advance seguem na página inicial. Fila e lembrete automático no WhatsApp da barbearia entram no Essencial e no Advance.",
+  },
 ];
+
+/** FAQ visível da home e o mesmo conjunto no JSON-LD. Sem pergunta repetida. */
+export function publicFaqs() {
+  return [...FAQS, ...SEO_FAQS.filter((s) => !FAQS.some((f) => f.q === s.q))];
+}
