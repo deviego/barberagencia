@@ -6,12 +6,15 @@ import { assertPreviewEnv } from "./scripts/check-preview-env.mjs";
 // - Supabase: REST/Storage (https) + Realtime (wss); QR/canvas usam data:/blob:
 // - lh3.googleusercontent.com: foto do perfil de quem entra com Google (ADR 0005)
 // - Meta Pixel (landing): connect.facebook.net + facebook.com (script, img, beacon)
+// - Demonstração da home: iframe do YouTube (só depois do clique) ou arquivo https (mp4/webm)
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co https://lh3.googleusercontent.com https://www.facebook.com https://*.facebook.com",
   "font-src 'self' data:",
+  "media-src 'self' blob: https:",
+  "frame-src https://www.youtube-nocookie.com",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.facebook.com https://connect.facebook.net https://*.facebook.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

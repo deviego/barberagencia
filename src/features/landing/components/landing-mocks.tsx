@@ -7,14 +7,14 @@ import { Bell, CalendarDays, QrCode, Scissors, Ticket, Tv } from "lucide-react";
 
 const ROW = "flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-inset px-3 py-2";
 
-export function AgendaMock({ className = "" }: { className?: string }) {
+export function AgendaMock({ className = "", widthClass = "w-[250px]" }: { className?: string; widthClass?: string }) {
   const rows = [
     { h: "09:00", who: "Cliente 1", what: "Corte", tone: "var(--bb-success)" },
     { h: "09:40", who: "Cliente 2", what: "Corte + barba", tone: "var(--bb-accent)" },
     { h: "10:30", who: "Livre", what: "", tone: "var(--bb-border)" },
   ];
   return (
-    <div aria-hidden="true" className={`lv2-float w-[250px] p-4 ${className}`}>
+    <div aria-hidden="true" className={`lv2-float ${widthClass} p-4 ${className}`}>
       <div className="mb-3 flex items-center gap-2 text-[12px] font-semibold text-text-2">
         <CalendarDays size={15} className="text-accent" />
         Agenda de hoje

@@ -10,6 +10,8 @@ export function salesWaLink(message: string) {
 
 export const WA_MESSAGES = {
   start: "Olá! Quero contratar a Barber Agência. Pode me ajudar?",
+  /** Mensagem da home (fila, agenda e lembretes). As outras páginas continuam com a mensagem delas. */
+  home: "Oi! Quero ver a fila, a agenda e os lembretes funcionando na minha barbearia.",
   specialist: "Olá! Gostaria de falar com um especialista sobre a Barber Agência.",
   distributor: "Olá! Tenho uma distribuidora e quero conhecer a Barber Agência.",
   demo: (v: { name: string; phone: string; email: string }) =>
@@ -256,8 +258,8 @@ export const FOOTER_COLS: { title: string; links: { label: string; href: string 
   {
     title: "Produto",
     links: [
-      { label: "Benefícios", href: "#beneficios" },
-      { label: "App do cliente", href: "#cliente" },
+      { label: "Como funciona", href: "#como-funciona" },
+      { label: "Fila, agenda e WhatsApp", href: "#pilares" },
       { label: "Planos", href: "#planos" },
       { label: "Para distribuidoras", href: "/distribuidoras" },
       { label: "Entrar", href: "/admin/login" },
@@ -285,9 +287,8 @@ export const FOOTER_COLS: { title: string; links: { label: string; href: string 
 export const DISTRIBUTOR_NAV_LINK = { label: "Para distribuidoras", href: "/distribuidoras" };
 
 export const NAV_LINKS: { label: string; href: string }[] = [
-  { label: "Produto", href: "#produto" },
-  { label: "Benefícios", href: "#beneficios" },
-  { label: "App do cliente", href: "#cliente" },
+  { label: "Como funciona", href: "#como-funciona" },
+  { label: "Fila, agenda e WhatsApp", href: "#pilares" },
   { label: "Planos", href: "#planos" },
   { label: "Contato", href: "#contato" },
 ];

@@ -1,7 +1,7 @@
 /**
  * Perguntas frequentes extras, escritas para responder as perguntas que donos de barbearia fazem às IAs
  * (llm-seo/DESCOBERTA.md §7). Resposta direta na 1ª frase. Só fatos de barber-agencia-base.
- * Aparecem no FAQ da landing (depois de FAQS) e no JSON-LD FAQPage.
+ * Fonte das respostas. A home mostra um recorte (homeFaqs); o JSON-LD da home usa o mesmo recorte.
  */
 export const SEO_FAQS: { q: string; a: string }[] = [
   {
