@@ -45,8 +45,15 @@ async function rpc(fn, args) {
   const d = g();
   if (fn === "rate_limit_hit") {
     log("limit:" + args.p_scope);
+    (d.limitHits ??= []).push({ scope: args.p_scope, key: args.p_key });
     if ((d.limitDown ?? []).includes(args.p_scope)) return { data: null, error: { code: "XX000" } };
-    return { data: !(d.limited ?? []).includes(args.p_scope), error: null };
+    if ((d.limited ?? []).includes(args.p_scope)) return { data: false, error: null };
+    if (d.countLimits) {
+      const k = args.p_scope + ":" + args.p_key;
+      d.limitCounts[k] = (d.limitCounts[k] ?? 0) + 1;
+      return { data: d.limitCounts[k] <= (args.p_limit ?? 3), error: null };
+    }
+    return { data: true, error: null };
   }
   if (fn === "auth_email_for_phone") return { data: d.phoneAuth?.[args.p_digits] ?? null, error: null };
   if (fn === "auth_email_for_contact_email") return { data: d.contactAuth?.[args.p_email] ?? null, error: null };
@@ -120,6 +127,11 @@ const FAKES = {
   "@/lib/auth/session": "export async function getSessionUser() { return null; }",
   "@/server/notifications/notify": `
     export async function notifyPasswordReset(email, link) { globalThis.__g.mails.push({ kind: "reset", email, link }); return { ok: true }; }
+    export async function notifyPasswordResetWhatsApp(input) {
+      const g = globalThis.__g;
+      (g.whatsapps ??= []).push(input);
+      return g.waResult ?? { ok: true };
+    }
     export async function notifyContactConfirmation(email, link, o) { globalThis.__g.mails.push({ kind: o?.welcome ? "welcome+confirm" : "confirm", email, link }); return { ok: true }; }
     export async function notifyWelcome(email) { globalThis.__g.mails.push({ kind: "welcome", email }); }`,
 };
@@ -149,6 +161,8 @@ registerHooks({
 
 const { registerClientAccount, signInWithIdentifier, sendWelcomeEmail } = await import("@/features/auth/actions");
 const { requestPasswordReset } = await import("@/features/auth/password-reset");
+const { requestAdminPasswordReset } = await import("@/features/auth/admin-password-reset");
+const { customerResetPhoneDigits } = await import("@/lib/auth/phone-identity");
 const { updateContactEmail, resendContactEmailConfirmation } = await import("@/features/auth/contact-actions");
 const { consumeContactConfirmation, createContactConfirmation } = await import("@/features/auth/contact-email");
 const { completeInviteAcceptance, completePendingInvite } = await import("@/features/auth/invite-actions");
@@ -161,7 +175,10 @@ function reset(over = {}) {
     session: null,
     db: { client_invites: [], profiles: [], clients: [], contact_email_confirmations: [] },
     mails: [],
+    whatsapps: [],
     log: [],
+    limitHits: [],
+    limitCounts: {},
     finalized: [],
     ...over,
   };
@@ -456,52 +473,112 @@ await test("login: limite por identificador e por conta, com a mesma mensagem de
 });
 
 // ---- Recuperação de senha -----------------------------------------------------------------------
-await test("recuperação: link vai para o contato CONFIRMADO, com código de uso único no link", async () => {
-  const g = reset({ contactAuth: { "ana@example.test": TECH("11987650001") } });
-  g.users.u1 = { id: "u1", email: TECH("11987650001") };
-  g.db.profiles.push({ id: "u1", contact_email: "ana@example.test", contact_email_verified_at: new Date().toISOString() });
-  g.db.clients.push({ user_id: "u1", tenant_id: "shop-a", created_at: "2026-01-01" });
-  assert.deepEqual(await requestPasswordReset("ana@example.test"), { ok: true });
-  assert.equal(g.mails.length, 1);
-  assert.equal(g.mails[0].email, "ana@example.test");
-  assert.equal(g.mails[0].link, "https://www.example.test/client/auth/confirm?type=recovery&token_hash=h-u1");
+const PHONE = "11987650001";
+const PHONE_ERROR = { ok: false, error: "Digite o telefone com DDD." };
+function seedPhoneAccount(g, digits = PHONE) {
+  g.users.u1 = { id: "u1", email: TECH(digits) };
+  g.phoneAuth = { [digits]: TECH(digits) };
+  g.db.profiles.push({
+    id: "u1",
+    phone: digits,
+    full_name: "Ana Teste",
+    contact_email: "ana@example.test",
+    contact_email_verified_at: new Date().toISOString(),
+  });
+  g.db.clients.push({ user_id: "u1", tenant_id: "shop-a", phone: digits, name: "Ana Teste", created_at: "2026-01-01" });
+}
+
+await test("recuperação: formatos comuns do mesmo telefone são aceitos e normalizados", async () => {
+  for (const raw of [PHONE, "(11) 98765-0001", "11 98765 0001", "+55 11 98765-0001", "5511987650001", "+55 (11) 98765-0001"]) {
+    assert.equal(customerResetPhoneDigits(raw), PHONE, raw);
+    const g = reset();
+    seedPhoneAccount(g);
+    assert.deepEqual(await requestPasswordReset(raw), { ok: true }, raw);
+    assert.equal(g.whatsapps.length, 1, raw);
+    assert.equal(g.mails.length, 0, raw);
+  }
 });
 
-await test("recuperação: contato NÃO confirmado, conta só por telefone sem contato, ou sem conta ⇒ mesma resposta e nada enviado", async () => {
-  const cases = [
-    (g) => { g.users.u1 = { id: "u1", email: TECH("11987650001") }; g.db.profiles.push({ id: "u1", contact_email: "ana@example.test", contact_email_verified_at: null }); g.phoneAuth = { "11987650001": TECH("11987650001") }; return "11987650001"; },
-    (g) => { g.users.u1 = { id: "u1", email: TECH("11987650001") }; g.db.profiles.push({ id: "u1", contact_email: null }); g.phoneAuth = { "11987650001": TECH("11987650001") }; return "11987650001"; },
-    () => "ninguem@example.test",
-  ];
-  for (const setup of cases) {
+await test("recuperação: e-mail é recusado no servidor e não mostra sucesso", async () => {
+  for (const raw of ["ana@example.test", "antiga@example.test", TECH(PHONE), "nao-e-email@"]) {
     const g = reset();
-    const id = setup(g);
-    assert.deepEqual(await requestPasswordReset(id), { ok: true });
+    seedPhoneAccount(g);
+    assert.deepEqual(await requestPasswordReset(raw), PHONE_ERROR, raw);
+    assert.equal(g.whatsapps.length, 0, raw);
+    assert.equal(g.mails.length, 0, raw);
+    assert.equal(g.limitHits.length, 0, raw);
+  }
+});
+
+await test("recuperação: telefone incompleto é recusado no servidor", async () => {
+  for (const raw of ["", "1198765", "98765-0001", "(11) 9876", "123"]) {
+    const g = reset();
+    seedPhoneAccount(g);
+    assert.deepEqual(await requestPasswordReset(raw), PHONE_ERROR, raw);
+    assert.equal(g.whatsapps.length, 0, raw);
+    assert.equal(g.mails.length, 0, raw);
+  }
+});
+
+await test("recuperação: link sai só pelo WhatsApp da barbearia, para o telefone da ficha", async () => {
+  const g = reset();
+  seedPhoneAccount(g);
+  assert.deepEqual(await requestPasswordReset("(11) 98765-0001"), { ok: true });
+  assert.equal(g.whatsapps.length, 1);
+  assert.equal(g.whatsapps[0].phone, PHONE);
+  assert.equal(g.whatsapps[0].tenantId, "shop-a");
+  assert.equal(g.whatsapps[0].link, "https://www.example.test/client/recuperar-senha/confirmar?token_hash=h-u1");
+  assert.equal(g.mails.length, 0);
+});
+
+await test("recuperação: WhatsApp indisponível ou falhou ⇒ nada por e-mail e a mesma resposta", async () => {
+  for (const waResult of [{ ok: false, skipped: true }, { ok: false }]) {
+    const g = reset({ waResult });
+    seedPhoneAccount(g);
+    assert.deepEqual(await requestPasswordReset(PHONE), { ok: true });
+    assert.equal(g.whatsapps.length, 1);
     assert.equal(g.mails.length, 0);
   }
 });
 
-await test("recuperação: conta antiga (e-mail real de autenticação) recebe no próprio e-mail; técnico nunca", async () => {
+await test("recuperação: telefone sem conta ⇒ mesma resposta e nada enviado", async () => {
   const g = reset();
-  g.users.u1 = { id: "u1", email: "antiga@example.test" };
-  g.db.profiles.push({ id: "u1", contact_email: null });
-  await requestPasswordReset("antiga@example.test");
-  assert.deepEqual(g.mails.map((m) => m.email), ["antiga@example.test"]);
-  const g2 = reset();
-  g2.users.u1 = { id: "u1", email: TECH("11987650001") };
-  g2.db.profiles.push({ id: "u1", contact_email: null });
-  await requestPasswordReset(TECH("11987650001"));
-  assert.equal(g2.mails.length, 0);
+  assert.deepEqual(await requestPasswordReset("11900000000"), { ok: true });
+  assert.equal(g.whatsapps.length, 0);
+  assert.equal(g.mails.length, 0);
 });
 
 await test("recuperação: limite por identificador e por conta; resposta sempre igual", async () => {
   for (const scope of ["password_reset", "password_reset_account"]) {
-    const g = reset({ limited: [scope], contactAuth: { "ana@example.test": TECH("11987650001") } });
-    g.users.u1 = { id: "u1", email: TECH("11987650001") };
-    g.db.profiles.push({ id: "u1", contact_email: "ana@example.test", contact_email_verified_at: new Date().toISOString() });
-    assert.deepEqual(await requestPasswordReset("ana@example.test"), { ok: true });
+    const g = reset({ limited: [scope] });
+    seedPhoneAccount(g);
+    assert.deepEqual(await requestPasswordReset(PHONE), { ok: true });
+    assert.equal(g.whatsapps.length, 0, scope);
     assert.equal(g.mails.length, 0, scope);
   }
+});
+
+await test("recuperação: formatos do mesmo número compartilham o limite", async () => {
+  const g = reset({ countLimits: true });
+  seedPhoneAccount(g);
+  const formats = [PHONE, "(11) 98765-0001", "+55 11 98765-0001", "11 98765 0001"];
+  for (const raw of formats) assert.deepEqual(await requestPasswordReset(raw), { ok: true }, raw);
+  const keys = [...new Set(g.limitHits.filter((h) => h.scope === "password_reset").map((h) => h.key))];
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0], sha(PHONE));
+  assert.equal(g.whatsapps.length, 3, "a 4ª tentativa do mesmo número não envia");
+});
+
+await test("recuperação da barbearia: continua pedindo e-mail e ainda cai no e-mail se o WhatsApp não sair", async () => {
+  const g = reset({ waResult: { ok: false, skipped: true } });
+  g.users.u1 = { id: "u1", email: "dono@example.test" };
+  g.db.memberships = [{ user_id: "u1", tenant_id: "shop-a", role: "UNIT_ADMIN" }];
+  g.db.wa_sessions = [];
+  assert.deepEqual(await requestAdminPasswordReset("dono@example.test"), { ok: true });
+  assert.equal(g.mails.length, 1);
+  assert.equal(g.mails[0].email, "dono@example.test");
+  assert.match(g.mails[0].link, /\/admin\/auth\/confirm\?type=recovery/);
+  assert.equal((await requestAdminPasswordReset("11987650001")).ok, false);
 });
 
 // ---- Confirmação do contato ---------------------------------------------------------------------

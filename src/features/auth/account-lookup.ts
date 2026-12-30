@@ -76,9 +76,9 @@ export type ResetAccount = {
 };
 
 /**
- * Igual a prepareReset, mas não exige e-mail: devolve a conta (com o código de uso único) mesmo
- * quando ela só tem telefone, para o link poder sair pelo WhatsApp. null quando não há conta.
- * A regra de qual e-mail pode receber o link é a mesma de prepareReset.
+ * Conta para a recuperação do cliente: gera o código de uso único e devolve o telefone da ficha
+ * para o link sair pelo WhatsApp. null quando não há conta. O e-mail de contato continua no
+ * retorno, mas a recuperação do cliente não envia e-mail.
  */
 export async function lookupResetAccount(
   admin: Admin,

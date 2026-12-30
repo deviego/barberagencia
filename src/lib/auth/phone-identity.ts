@@ -24,6 +24,17 @@ export function isEmail(s: string): boolean {
 }
 
 /**
+ * Telefone da recuperação de senha do cliente: só DDD + número.
+ * Aceita dígitos, máscara, espaços e +55/55. E-mail ou número incompleto → null.
+ */
+export function customerResetPhoneDigits(raw: string): string | null {
+  const v = String(raw ?? "").trim();
+  if (!v || v.includes("@") || isEmail(v)) return null;
+  const digits = phoneDigits(v);
+  return digits.length === 10 || digits.length === 11 ? digits : null;
+}
+
+/**
  * Dado o que o usuário digitou no login ("e-mail ou telefone"), devolve o
  * e-mail a usar no signInWithPassword: e-mail real como está, ou o técnico.
  */
