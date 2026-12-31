@@ -486,7 +486,7 @@ export async function notifyContactConfirmation(
     title,
     `<p style="color:#4a453d;font-size:15px;line-height:1.6;">${intro}</p>
      <p style="color:#4a453d;font-size:15px;line-height:1.6;">
-       Confirme seu e-mail para poder entrar com ele e recuperar a senha quando precisar.
+       Confirme seu e-mail para poder entrar com ele quando precisar.
      </p>
      <p style="margin:16px 0;"><a href="${link}" style="background:#c8a24b;color:#171412;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;display:inline-block;">Confirmar e-mail</a></p>
      <p style="color:#7a7368;font-size:13px;line-height:1.6;">Se não foi você, ignore este e-mail.</p>`,

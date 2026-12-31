@@ -23,6 +23,7 @@ registerHooks({
 });
 
 const { contactLinkResult, CONTACT_SCREEN_COPY } = await import("@/features/auth/contact-screen-copy");
+const { CONTACT_EMAIL_MESSAGES } = await import("@/features/auth/contact-types");
 const read = (rel) => readFileSync(path.join(SRC, rel), "utf8");
 
 let passed = 0;
@@ -54,19 +55,63 @@ test("cadastro: aviso só quando informou e-mail", () => {
   assert.ok(home.includes('params.contato === "enviado" && <ContactEmailNotice />'));
 });
 
-test("recuperar senha: aceita telefone e só reage a ?error=link", () => {
+test("recuperar senha: só telefone com DDD, teclado de telefone, e só reage a ?error=link", () => {
   const form = read("features/auth/components/forgot-form.tsx");
-  assert.ok(!/type="email"/.test(form), "campo type=email bloqueia telefone");
+  assert.ok(/type="tel"/.test(form), "campo precisa ser type=tel");
+  assert.ok(/inputMode="tel"/.test(form), "teclado de telefone no celular");
+  assert.ok(/autoComplete="tel"/.test(form), "autocomplete de telefone");
+  assert.ok(!/type="email"/.test(form), "campo type=email não cabe neste fluxo");
+  assert.ok(!/e-?mail/i.test(form), "a tela do cliente não fala em e-mail");
   const page = read("app/client/(guest)/recuperar-senha/page.tsx");
   assert.ok(page.includes('.error === "link"'));
+  assert.ok(!/e-?mail/i.test(page), "a página do cliente não fala em e-mail");
+});
+
+test("copy da recuperação do cliente: WhatsApp, sem e-mail e sem 'hoje'", () => {
+  for (const k of ["resetLinkInvalid", "resetSubtitle", "resetLabel", "resetPhoneInvalid", "resetSent", "resetNoArrival", "resetAgain", "resetBack"]) {
+    const t = CONTACT_SCREEN_COPY[k];
+    assert.ok(!/e-?mail/i.test(t), `${k} ainda fala em e-mail`);
+    assert.ok(!/\bhoje\b/i.test(t), `${k} usa hoje`);
+    assert.ok(!/@\w|\d{4,}/.test(t), `${k} parece ter dado pessoal`);
+  }
+  assert.equal(
+    CONTACT_SCREEN_COPY.resetSubtitle,
+    "Digite seu telefone com DDD. O link para criar uma senha nova chega no seu WhatsApp."
+  );
+  assert.equal(
+    CONTACT_SCREEN_COPY.resetSent,
+    "Se esse telefone tiver uma conta, o link chega no seu WhatsApp em alguns minutos."
+  );
+  assert.equal(CONTACT_SCREEN_COPY.resetNoArrival, "Não chegou nada? Fale com a barbearia.");
+});
+
+test("cadastro e perfil: e-mail de contato não promete recuperar a senha", () => {
+  for (const t of [
+    CONTACT_SCREEN_COPY.signupHint,
+    CONTACT_SCREEN_COPY.signupNotice,
+    CONTACT_EMAIL_MESSAGES.noEmail,
+    CONTACT_EMAIL_MESSAGES.pending,
+    CONTACT_EMAIL_MESSAGES.confirmed,
+  ]) {
+    assert.ok(!/recuperar a senha/i.test(t), t);
+    assert.ok(!/\bhoje\b/i.test(t), t);
+  }
 });
 
 test("copy: sem promessa de código por SMS/WhatsApp e sem dado pessoal", () => {
   for (const [k, raw] of Object.entries(CONTACT_SCREEN_COPY)) {
+    if (k.startsWith("reset")) continue;
     const t = typeof raw === "function" ? raw("Barbearia Teste") : raw;
     assert.ok(!/sms|whatsapp|c[oó]digo/i.test(t), `${k} promete canal que não existe`);
     assert.ok(!/@\w|\d{4,}/.test(t), `${k} parece ter dado pessoal`);
   }
+});
+
+test("recuperação da barbearia: continua por e-mail", () => {
+  const form = read("features/auth/components/admin-forgot-form.tsx");
+  assert.ok(/type="email"/.test(form));
+  const page = read("app/(admin)/admin/recuperar-senha/page.tsx");
+  assert.ok(/e-mail de acesso/i.test(page));
 });
 
 test("convite: cadastro com convite pendente conclui dentro de /client", () => {

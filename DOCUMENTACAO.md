@@ -116,8 +116,8 @@ A porta de entrada do cliente: criar conta, entrar e recuperar a senha.
 
 ### Passo a passo — recuperar senha
 1. Na tela de login, tocar em **Esqueci minha senha**.
-2. Informar o **e-mail** e enviar — chega um link por e-mail.
-3. Ao abrir o link, cair direto na tela de **nova senha** (com medidor de força) e salvar. Pronto: já entra logado.
+2. Informar o **telefone com DDD** e enviar — o link chega no **seu WhatsApp**.
+3. Ao abrir o link, tocar no botão, cair na tela de **nova senha** (com medidor de força) e salvar. Pronto: já entra logado.
 
 > 💡 **Observação:** o link de redefinição deve ser aberto **no mesmo navegador** em que foi solicitado. Os documentos de **Termos** e **Privacidade** ficam disponíveis a qualquer momento (links no rodapé das telas de acesso e no cadastro).
 

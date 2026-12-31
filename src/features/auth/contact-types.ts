@@ -7,7 +7,7 @@
  * ou /client/perfil?contato=link-invalido.
  */
 
-/** email null = conta sem e-mail de contato. verified = pode entrar e recuperar a senha por ele. */
+/** email null = conta sem e-mail de contato. verified = pode entrar por ele. */
 export type ContactEmailState = { email: string | null; verified: boolean };
 
 export type ContactEmailActionResult =
@@ -17,12 +17,12 @@ export type ContactEmailActionResult =
 /** Redação final da PO (Regua, #186). */
 export const CONTACT_EMAIL_MESSAGES = {
   invalidEmail: "Confira o e-mail digitado.",
-  noEmail: "Você ainda não tem e-mail. Cadastre um para poder recuperar a senha.",
+  noEmail: "Você ainda não tem e-mail. Cadastre um para poder entrar por ele.",
   limited: "Muitas tentativas. Espere alguns minutos e tente de novo.",
   notSignedIn: "Sua sessão acabou. Entre de novo.",
   failed: "Não deu certo agora. Tente de novo.",
   sent: "Link enviado. Confira seu e-mail (e o spam).",
-  pending: "Até você confirmar, esse e-mail não serve para entrar nem para recuperar a senha.",
-  confirmed: "E-mail confirmado. Agora ele serve para entrar e recuperar a senha.",
+  pending: "Até você confirmar, esse e-mail não serve para entrar.",
+  confirmed: "E-mail confirmado. Agora ele serve para entrar.",
   invalidLink: "Esse link venceu ou já foi usado. Toque em \"Reenviar confirmação\" para receber outro.",
 } as const;

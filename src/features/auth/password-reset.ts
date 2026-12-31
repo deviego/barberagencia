@@ -5,20 +5,20 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getRequestOrigin } from "@/lib/http";
 import { getCurrentTenant } from "@/lib/tenant/resolve";
-import { phoneDigits } from "@/lib/auth/phone-identity";
-import { notifyPasswordReset, notifyPasswordResetWhatsApp } from "@/server/notifications/notify";
+import { customerResetPhoneDigits, phoneDigits } from "@/lib/auth/phone-identity";
+import { notifyPasswordResetWhatsApp } from "@/server/notifications/notify";
 import { lookupResetAccount } from "./account-lookup";
+import { CONTACT_SCREEN_COPY } from "./contact-screen-copy";
 
 /*
- * "Esqueci minha senha" (área do cliente). O link é gerado no servidor.
- * 1) Se a conta tem telefone e o WhatsApp da barbearia está conectado, o link vai pelo WhatsApp
- *    da barbearia (abre /client/recuperar-senha/confirmar, que só usa o código ao tocar no botão).
- * 2) Se o WhatsApp não sair, vale a regra de antes: o link vai para o e-mail de CONTATO confirmado
- *    (ou o e-mail real de conta antiga) e abre /client/auth/confirm.
- * A resposta é sempre a mesma, exista conta ou não, e diga qual canal foi usado ou não.
+ * "Esqueci minha senha" (área do cliente). Só telefone com DDD.
+ * O link sai pelo WhatsApp da barbearia para o telefone da ficha e abre
+ * /client/recuperar-senha/confirmar (o código só é usado ao tocar no botão).
+ * Sem e-mail neste fluxo. Telefone válido: a resposta é sempre a mesma,
+ * exista conta ou não, e o envio tenha saído ou não.
  */
 
-const Input = z.object({ identifier: z.string().trim().min(3).max(200) });
+const Input = z.object({ identifier: z.string().trim().min(1).max(200) });
 const LIMIT = { windowSeconds: 15 * 60, perIdentifier: 3, perAccount: 3 } as const;
 
 export type PasswordResetResult = { ok: true } | { ok: false; error: string };
@@ -26,12 +26,17 @@ export type PasswordResetResult = { ok: true } | { ok: false; error: string };
 async function logReset(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   tenantId: string | null,
-  channel: "whatsapp" | "email",
   recipient: string,
   status: "SENT" | "SKIPPED" | "FAILED"
 ) {
   try {
-    await admin.from("notification_log").insert({ tenant_id: tenantId, channel, template: "password_reset", recipient, status });
+    await admin.from("notification_log").insert({
+      tenant_id: tenantId,
+      channel: "whatsapp",
+      template: "password_reset",
+      recipient,
+      status,
+    });
   } catch {
     /* o registro não pode derrubar a recuperação */
   }
@@ -39,10 +44,11 @@ async function logReset(
 
 export async function requestPasswordReset(identifier: string): Promise<PasswordResetResult> {
   const parsed = Input.safeParse({ identifier });
-  if (!parsed.success) return { ok: false, error: "Digite seu e-mail ou telefone." };
+  const digits = parsed.success ? customerResetPhoneDigits(parsed.data.identifier) : null;
+  if (!digits) return { ok: false, error: CONTACT_SCREEN_COPY.resetPhoneInvalid };
 
   const admin = createSupabaseAdminClient();
-  const key = createHash("sha256").update(parsed.data.identifier.toLowerCase()).digest("hex");
+  const key = createHash("sha256").update(digits).digest("hex");
   const { data: allowed, error: limitError } = await admin.rpc("rate_limit_hit", {
     p_scope: "password_reset",
     p_key: key,
@@ -55,7 +61,7 @@ export async function requestPasswordReset(identifier: string): Promise<Password
   try {
     const current = await getCurrentTenant().catch(() => null);
     const currentTenantId = current?.id ? current.id : null;
-    const account = await lookupResetAccount(admin, parsed.data.identifier, currentTenantId);
+    const account = await lookupResetAccount(admin, digits, currentTenantId);
     const perAccount = account
       ? await admin.rpc("rate_limit_hit", {
           p_scope: "password_reset_account",
@@ -75,25 +81,10 @@ export async function requestPasswordReset(identifier: string): Promise<Password
     if (phone && senderTenantId) {
       const link = `${origin}/client/recuperar-senha/confirmar?token_hash=${token}`;
       const w = await notifyPasswordResetWhatsApp({ phone, link, tenantId: senderTenantId, name: account.name });
-      await logReset(admin, senderTenantId, "whatsapp", phone, w.ok ? "SENT" : w.skipped ? "SKIPPED" : "FAILED");
-      if (w.ok) return { ok: true };
-    }
-
-    // Reserva: e-mail, exatamente como antes.
-    if (account.contactEmail) {
-      const link = `${origin}/client/auth/confirm?type=recovery&token_hash=${token}`;
-      const r = await notifyPasswordReset(account.contactEmail, link, account.clientTenantId);
-      await logReset(
-        admin,
-        account.clientTenantId,
-        "email",
-        account.contactEmail,
-        r?.ok ? "SENT" : r?.skipped ? "SKIPPED" : "FAILED"
-      );
+      await logReset(admin, senderTenantId, phone, w.ok ? "SENT" : w.skipped ? "SKIPPED" : "FAILED");
     }
   } catch {
     console.error("[auth] pedido de nova senha não concluído");
   }
   return { ok: true };
 }
-
