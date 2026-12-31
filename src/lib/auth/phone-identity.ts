@@ -35,6 +35,16 @@ export function customerResetPhoneDigits(raw: string): string | null {
 }
 
 /**
+ * Outra forma do mesmo celular: tira ou coloca o 9 depois do DDD.
+ * Fixo (10 dígitos começando de 2 a 5) não tem essa troca.
+ */
+export function alternateMobileDigits(digits: string): string | null {
+  if (digits.length === 11 && digits[2] === "9") return digits.slice(0, 2) + digits.slice(3);
+  if (digits.length === 10 && digits[2] >= "6" && digits[2] <= "9") return `${digits.slice(0, 2)}9${digits.slice(2)}`;
+  return null;
+}
+
+/**
  * Dado o que o usuário digitou no login ("e-mail ou telefone"), devolve o
  * e-mail a usar no signInWithPassword: e-mail real como está, ou o técnico.
  */

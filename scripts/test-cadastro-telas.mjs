@@ -23,6 +23,7 @@ registerHooks({
 });
 
 const { contactLinkResult, CONTACT_SCREEN_COPY } = await import("@/features/auth/contact-screen-copy");
+const { CONTACT_EMAIL_MESSAGES } = await import("@/features/auth/contact-types");
 const read = (rel) => readFileSync(path.join(SRC, rel), "utf8");
 
 let passed = 0;
@@ -73,9 +74,28 @@ test("copy da recuperação do cliente: WhatsApp, sem e-mail e sem 'hoje'", () =
     assert.ok(!/\bhoje\b/i.test(t), `${k} usa hoje`);
     assert.ok(!/@\w|\d{4,}/.test(t), `${k} parece ter dado pessoal`);
   }
-  assert.match(CONTACT_SCREEN_COPY.resetSent, /WhatsApp da barbearia/);
-  assert.match(CONTACT_SCREEN_COPY.resetSent, /alguns minutos/);
-  assert.match(CONTACT_SCREEN_COPY.resetNoArrival, /Fale com a barbearia/);
+  assert.equal(
+    CONTACT_SCREEN_COPY.resetSubtitle,
+    "Digite seu telefone com DDD. O link para criar uma senha nova chega no seu WhatsApp."
+  );
+  assert.equal(
+    CONTACT_SCREEN_COPY.resetSent,
+    "Se esse telefone tiver uma conta, o link chega no seu WhatsApp em alguns minutos."
+  );
+  assert.equal(CONTACT_SCREEN_COPY.resetNoArrival, "Não chegou nada? Fale com a barbearia.");
+});
+
+test("cadastro e perfil: e-mail de contato não promete recuperar a senha", () => {
+  for (const t of [
+    CONTACT_SCREEN_COPY.signupHint,
+    CONTACT_SCREEN_COPY.signupNotice,
+    CONTACT_EMAIL_MESSAGES.noEmail,
+    CONTACT_EMAIL_MESSAGES.pending,
+    CONTACT_EMAIL_MESSAGES.confirmed,
+  ]) {
+    assert.ok(!/recuperar a senha/i.test(t), t);
+    assert.ok(!/\bhoje\b/i.test(t), t);
+  }
 });
 
 test("copy: sem promessa de código por SMS/WhatsApp e sem dado pessoal", () => {

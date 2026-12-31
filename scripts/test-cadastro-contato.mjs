@@ -31,6 +31,7 @@ function from(table) {
   const api = {
     select() { return api; }, order() { return api; }, limit() { return api; },
     eq(c, v) { q.f[c] = v; return api; },
+    not(c, op, v) { q.f[c] = (x) => (op === "is" ? (x ?? null) !== v : x !== v); return api; },
     is(c, v) { q.f[c] = (x) => (x ?? null) === v; return api; },
     gt(c, v) { q.f[c] = (x) => x > v; return api; },
     ilike(c, v) { const want = v.replace(/\\\\(.)/g, "$1").toLowerCase(); q.f[c] = (x) => (x ?? "").toLowerCase() === want; return api; },
@@ -162,7 +163,7 @@ registerHooks({
 const { registerClientAccount, signInWithIdentifier, sendWelcomeEmail } = await import("@/features/auth/actions");
 const { requestPasswordReset } = await import("@/features/auth/password-reset");
 const { requestAdminPasswordReset } = await import("@/features/auth/admin-password-reset");
-const { customerResetPhoneDigits } = await import("@/lib/auth/phone-identity");
+const { customerResetPhoneDigits, alternateMobileDigits } = await import("@/lib/auth/phone-identity");
 const { updateContactEmail, resendContactEmailConfirmation } = await import("@/features/auth/contact-actions");
 const { consumeContactConfirmation, createContactConfirmation } = await import("@/features/auth/contact-email");
 const { completeInviteAcceptance, completePendingInvite } = await import("@/features/auth/invite-actions");
@@ -567,6 +568,57 @@ await test("recuperação: formatos do mesmo número compartilham o limite", asy
   assert.equal(keys.length, 1);
   assert.equal(keys[0], sha(PHONE));
   assert.equal(g.whatsapps.length, 3, "a 4ª tentativa do mesmo número não envia");
+});
+
+await test("recuperação: celular de 10 dígitos também é achado pela forma com o 9, e o contrário", async () => {
+  assert.equal(alternateMobileDigits("4791234567"), "47991234567");
+  assert.equal(alternateMobileDigits("47991234567"), "4791234567");
+  assert.equal(alternateMobileDigits("4733334444"), null, "fixo não ganha o 9");
+
+  const ten = "4791234567";
+  const eleven = "47991234567";
+  let g = reset();
+  g.users.u1 = { id: "u1", email: TECH(ten) };
+  g.phoneAuth = { [ten]: TECH(ten) };
+  g.db.profiles.push({ id: "u1", phone: ten, full_name: "Ana Teste" });
+  g.db.clients.push({ user_id: "u1", tenant_id: "shop-a", phone: ten, name: "Ana Teste", created_at: "2026-01-01" });
+  assert.deepEqual(await requestPasswordReset(eleven), { ok: true });
+  assert.equal(g.whatsapps.length, 1);
+  assert.equal(g.whatsapps[0].phone, ten);
+  assert.equal(g.mails.length, 0);
+
+  g = reset();
+  g.users.u1 = { id: "u1", email: TECH(eleven) };
+  g.phoneAuth = { [eleven]: TECH(eleven) };
+  g.db.profiles.push({ id: "u1", phone: eleven, full_name: "Ana Teste" });
+  g.db.clients.push({ user_id: "u1", tenant_id: "shop-a", phone: eleven, name: "Ana Teste", created_at: "2026-01-01" });
+  assert.deepEqual(await requestPasswordReset(ten), { ok: true });
+  assert.equal(g.whatsapps.length, 1);
+  assert.equal(g.whatsapps[0].phone, eleven);
+});
+
+await test("recuperação: a outra forma do celular só vale quando exatamente uma conta bate", async () => {
+  const ten = "4791234567";
+  const eleven = "47991234567";
+  const g = reset();
+  g.users.u1 = { id: "u1", email: TECH(ten) };
+  g.users.u2 = { id: "u2", email: TECH(eleven) };
+  g.db.clients.push({ user_id: "u1", tenant_id: "shop-a", phone: ten, name: "Ana", created_at: "2026-01-01" });
+  g.db.clients.push({ user_id: "u2", tenant_id: "shop-a", phone: eleven, name: "Bia", created_at: "2026-01-02" });
+  // A forma digitada acha a própria conta; a outra forma não troca de conta.
+  g.phoneAuth = { [eleven]: TECH(eleven), [ten]: TECH(ten) };
+  g.db.profiles.push({ id: "u2", phone: eleven, full_name: "Bia" });
+  assert.deepEqual(await requestPasswordReset(eleven), { ok: true });
+  assert.equal(g.whatsapps[0].phone, eleven);
+
+  const g2 = reset();
+  g2.users.u1 = { id: "u1", email: TECH(ten) };
+  g2.users.u2 = { id: "u2", email: "c2" + ten + "@cliente.barberagencia.app" };
+  g2.db.clients.push({ user_id: "u1", tenant_id: "shop-a", phone: ten, name: "Ana", created_at: "2026-01-01" });
+  g2.db.clients.push({ user_id: "u2", tenant_id: "shop-a", phone: ten, name: "Outra", created_at: "2026-01-02" });
+  assert.deepEqual(await requestPasswordReset(eleven), { ok: true });
+  assert.equal(g2.whatsapps.length, 0, "duas contas na forma antiga: não escolhe");
+  assert.equal(g2.mails.length, 0);
 });
 
 await test("recuperação da barbearia: continua pedindo e-mail e ainda cai no e-mail se o WhatsApp não sair", async () => {

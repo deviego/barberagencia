@@ -1,6 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { isEmail, phoneDigits, syntheticEmail } from "@/lib/auth/phone-identity";
+import { alternateMobileDigits, isEmail, phoneDigits, syntheticEmail } from "@/lib/auth/phone-identity";
 
 /*
  * Resolve a conta pelo que a pessoa digitou (e-mail de contato ou telefone), no servidor.
@@ -80,12 +80,60 @@ export type ResetAccount = {
  * para o link sair pelo WhatsApp. null quando não há conta. O e-mail de contato continua no
  * retorno, mas a recuperação do cliente não envia e-mail.
  */
+async function authEmailForPhoneDigits(admin: Admin, digits: string): Promise<string | null> {
+  const { data } = await admin.rpc("auth_email_for_phone", { p_digits: digits });
+  return ((data as string | null) ?? null)?.toLowerCase() ?? null;
+}
+
+/** Contas distintas cuja ficha tem exatamente estes dígitos. */
+async function userIdsForPhoneDigits(admin: Admin, digits: string): Promise<string[]> {
+  const { data } = await admin.from("clients").select("user_id, phone").not("user_id", "is", null);
+  const ids = new Set<string>();
+  for (const row of (data ?? []) as { user_id: string | null; phone: string | null }[]) {
+    if (row.user_id && phoneDigits(row.phone ?? "") === digits) ids.add(row.user_id);
+  }
+  return [...ids];
+}
+
+async function authEmailForUserId(admin: Admin, userId: string): Promise<string | null> {
+  const { data, error } = await admin.auth.admin.getUserById(userId);
+  const email = data?.user?.email?.toLowerCase() ?? null;
+  if (error || !email) return null;
+  return email;
+}
+
+/**
+ * E-mail de autenticação para a recuperação do cliente.
+ * Primeiro a forma digitada. Se ninguém tiver esse telefone, tenta a outra forma do celular
+ * (com ou sem o 9) só quando exatamente uma conta bate.
+ */
+async function customerResetAuthEmail(admin: Admin, identifier: string): Promise<string | null> {
+  const digits = phoneDigits(identifier);
+  if (digits.length < 10) return null;
+
+  const exact = await authEmailForPhoneDigits(admin, digits);
+  if (exact) return exact;
+
+  const alt = alternateMobileDigits(digits);
+  if (alt) {
+    const typedIds = await userIdsForPhoneDigits(admin, digits);
+    const altIds = await userIdsForPhoneDigits(admin, alt);
+    if (typedIds.length === 0 && altIds.length === 1) {
+      const email = (await authEmailForUserId(admin, altIds[0])) ?? (await authEmailForPhoneDigits(admin, alt));
+      if (email) return email;
+    }
+    if (typedIds.length > 1 || altIds.length > 1) return null;
+  }
+
+  return syntheticEmail(digits);
+}
+
 export async function lookupResetAccount(
   admin: Admin,
   identifier: string,
   preferredTenantId: string | null
 ): Promise<ResetAccount | null> {
-  const authEmail = await loginEmailFor(admin, identifier);
+  const authEmail = await customerResetAuthEmail(admin, identifier);
   if (!authEmail) return null;
 
   const { data: link, error } = await admin.auth.admin.generateLink({ type: "recovery", email: authEmail });

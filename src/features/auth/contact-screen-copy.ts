@@ -1,12 +1,12 @@
 /** Textos das telas do e-mail de contato, da recuperação de senha e do convite (#177). Redação final da PO (Regua, #186). */
 export const CONTACT_SCREEN_COPY = {
-  signupHint: "Vamos mandar um link para você confirmar. Depois de confirmar, dá para entrar e recuperar a senha por ele.",
-  signupNotice: "Mandamos um link para o seu e-mail. Toque nele para confirmar. Sem isso, o e-mail não serve para entrar nem para recuperar a senha.",
+  signupHint: "Vamos mandar um link para você confirmar. Depois de confirmar, dá para entrar por ele.",
+  signupNotice: "Mandamos um link para o seu e-mail. Toque nele para confirmar. Sem isso, o e-mail não serve para entrar.",
   resetLinkInvalid: "Esse link venceu ou já foi usado. Peça um novo aqui embaixo.",
-  resetSubtitle: "Digite seu telefone com DDD. O link para criar uma senha nova vai para o WhatsApp da barbearia.",
+  resetSubtitle: "Digite seu telefone com DDD. O link para criar uma senha nova chega no seu WhatsApp.",
   resetLabel: "Telefone com DDD",
   resetPhoneInvalid: "Digite o telefone com DDD.",
-  resetSent: "Se esse telefone tiver uma conta, o link chega pelo WhatsApp da barbearia em alguns minutos.",
+  resetSent: "Se esse telefone tiver uma conta, o link chega no seu WhatsApp em alguns minutos.",
   resetNoArrival: "Não chegou nada? Fale com a barbearia.",
   resetAgain: "Tentar outro telefone",
   resetBack: "← Voltar para entrar",
